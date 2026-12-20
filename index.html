@@ -300,6 +300,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // =====================================================================
 //  UTILITAS
@@ -998,7 +999,8 @@ const LEVELS = [
     extras: [
       { t: 'n', x: 3, z: 2, i: 0 }, { t: 'n', x: 10, z: 6, i: 1 },
       { t: 'a', x: 12, z: 2 }, { t: 'a', x: 20, z: 9 }, { t: 'a', x: 14, z: 14 },
-      { t: 'c', x: 5, z: 6 }, { t: 'c', x: 16, z: 6 }, { t: 'c', x: 3, z: 13 }
+      { t: 'c', x: 5, z: 6 }, { t: 'c', x: 16, z: 6 }, { t: 'c', x: 3, z: 13 },
+      { t: 'b', x: 12, z: 1 }, { t: 'b', x: 12, z: 10, turn: 1 }
     ],
     notes: [
       { title: 'Laporan jaga malam', body: 'Pasien kamar 13 meninggal sebelum subuh. Kain kafannya sudah dipasang, tapi tali pocongnya tidak sempat dilepas.\n\nSejak itu, setiap malam terdengar bunyi lompatan di koridor. Satu lompatan, satu langkah mendekat.' },
@@ -1144,7 +1146,53 @@ function glowSprite(color, size, y, z, op = 0.85) {
   sp.scale.set(size, size, 1); sp.position.set(0, y, z); sp.userData.noFade = true; return sp;
 }
 
-function buildKunti() {
+// =====================================================================
+//  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
+// =====================================================================
+const GLB = { ghost: null, bed: null };
+async function loadModels() {
+  const ld = new GLTFLoader();
+  const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
+  const [gh, bd] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb')]), sleep(25000).then(() => [null, null])]);
+  GLB.ghost = gh; GLB.bed = bd;
+}
+
+function buildKuntiGLB() {
+  const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
+  const SC = 1.95, mdl = GLB.ghost.clone(true), U = { uT: { value: 0 }, uA: { value: 0 } };
+  mdl.scale.setScalar(SC); mdl.position.y = 0.5 * SC; mdl.rotation.y = -Math.PI / 2; pivot.add(mdl);
+  mdl.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material = o.material.clone();
+    m.roughness = 0.9; m.metalness = 0; m.emissive.setHex(0x2a2622); m.emissiveMap = m.map; m.emissiveIntensity = 0.4; m.side = THREE.DoubleSide;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uT = U.uT; sh.uniforms.uA = U.uA;
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uT; uniform float uA;\nvoid main() {')
+        .replace('#include <begin_vertex>', `vec3 transformed = vec3( position );
+        float hh = clamp( position.z + 0.5, 0.0, 1.0 ), ww = 1.0 - hh;
+        float kk = ( 0.014 + uA * 0.026 ) * ww * ww;
+        transformed.x += sin( uT * 2.3 + hh * 7.0 ) * kk;
+        transformed.y += cos( uT * 1.8 + hh * 5.0 ) * kk;`);
+    };
+    m.customProgramCacheKey = () => 'ghostbend';
+  });
+  const glow = glowSprite(0xff2a1a, 0.6, 1.62, 0.22, 0.4); pivot.add(glow);
+  const obj = { kind: 'kunti', group: g, height: 2.1, floats: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
+  obj.update = function (t, dt) {
+    const A = obj.aggro || 0; U.uT.value = t; U.uA.value = A;
+    obj.tw -= dt;
+    if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.14; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.5; }
+    const tw = obj.twk > 0; if (tw) obj.twk -= dt;
+    pivot.rotation.x = 0.04 + A * 0.3 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.12 : 0);
+    pivot.rotation.z = tw ? obj.tz : Math.sin(t * 0.8) * 0.035 + (A > 0.5 ? (Math.random() - 0.5) * 0.05 : 0);
+    pivot.rotation.y = tw ? obj.tx : Math.sin(t * 0.5) * 0.08;
+    pivot.position.y = Math.sin(t * 1.3) * 0.03 + A * 0.04;
+    glow.material.opacity = (0.3 + A * 0.4) * (0.8 + 0.2 * Math.sin(t * 9));
+  };
+  return finishGhost(obj);
+}
+
+function buildKuntiProc() {
   const g = new THREE.Group();
   const dressTex = canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = '#9c978a'; x.fillRect(0, 0, w, h);
@@ -1292,7 +1340,7 @@ function buildBayangan() {
   };
   return finishGhost(obj);
 }
-function buildGhost(kind) { return kind === 'kunti' ? buildKunti() : kind === 'pocong' ? buildPocong() : buildBayangan(); }
+function buildGhost(kind) { return kind === 'kunti' ? (GLB.ghost ? buildKuntiGLB() : buildKuntiProc()) : kind === 'pocong' ? buildPocong() : buildBayangan(); }
 
 // =====================================================================
 //  RENDERER, KAMERA, KUALITAS GRAFIS, PASCA-PROSES
@@ -1678,6 +1726,21 @@ function buildDecals() {
 
 // ---------- perabot, cahaya, benda ambil ----------
 function addBox(parent, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
+function placeBed(e, x, z) {
+  const sc = L.scene, turn = e.turn !== undefined ? e.turn : (L.theme === 'rumah' ? 1 : 0), SB = 0.92;
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn ? Math.PI / 2 : 0; sc.add(g);
+  const m = GLB.bed.clone(true); m.scale.setScalar(SB); g.add(m);
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    if (o.material.transparent) { // bercak darah di lantai
+      o.castShadow = false; o.receiveShadow = true; o.scale.setScalar(0.72); o.renderOrder = 1;
+      o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -4; o.material.polygonOffsetUnits = -4;
+    } else { o.castShadow = true; o.receiveShadow = true; o.material.emissive && o.material.emissive.setHex(0x120c0a); }
+  });
+  const hl = 1.12, hw = 0.62;
+  L.boxes.push(turn ? { minx: x - hw, maxx: x + hw, minz: z - hl, maxz: z + hl } : { minx: x - hl, maxx: x + hl, minz: z - hw, maxz: z + hw });
+}
 function buildExtra(e, S) {
   const x = cellX(e.x), z = cellZ(e.z), rng = L.rng, th = L.theme, sc = L.scene;
   if (e.t === 'c') {
@@ -1705,6 +1768,8 @@ function buildExtra(e, S) {
       L.sources.push({ x, y: 2.4, z, col: 0xffb25c, base: 7, dist: 13, kind: 'lantern', glow: gl, ph: rng() * 9 });
       L.circles.push({ x, z, r: 0.25 });
     }
+  } else if (e.t === 'b' && GLB.bed && (th === 'gedung' || (th === 'rumah' && e.x === 3))) {
+    placeBed(e, x, z);
   } else if (e.t === 'b') {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rng() < 0.5 ? 0 : Math.PI / 2; sc.add(g);
     if (th === 'rumah') {
@@ -2679,8 +2744,9 @@ function tick() {
 // =====================================================================
 (async function boot() {
   applyQuality(QUAL.q);
-  buildMenu();
+  buildMenu(); showScreen('loading');
   try { await Promise.race([document.fonts.load('bold 20px "Special Elite"'), sleep(1800)]); } catch (e) { /* font opsional */ }
+  await loadModels();
   buildLevel(0); enterMenuScene();
   setState('menu'); showScreen('menu');
   window.__game = { get state() { return state; }, get L() { return L; }, P, startLevel, camera, mv, QUAL, AU, forceApparition, startCatch, startWin, LEVELS, solidCell, bfsPath, aiPassable, blockedAt };
