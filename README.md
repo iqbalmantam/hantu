@@ -12,3 +12,6 @@ Game horor orang pertama berbahasa Indonesia: tiga tempat angker, satu senter. D
 - Tempat tidur kamar di bab 1 (selain tempat tidur besi bawaan): "Old Bed" oleh Memorie
   (https://sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), lisensi CC BY 4.0.
   Tekstur dikecilkan sebagai `oldbed.glb`.
+- Lemari di lorong bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez
+  (https://sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), lisensi CC BY 4.0.
+  Tekstur dikecilkan sebagai `cupboard.glb`.

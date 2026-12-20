@@ -253,7 +253,7 @@ body.need-rotate #rotate{display:flex}
       </dl>
       <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Senter, Lari, dan Jongkok ada di kanan bawah.</p>
     </div>
-    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
+    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Lemari bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez (sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), CC BY 4.0. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
     <div class="actions">
       <button class="btn ghost" id="btn-reset">Hapus progres</button>
       <button class="btn" id="btn-settings-back">Kembali</button>
@@ -950,7 +950,7 @@ const LEVELS = [
       '#...#.....#.........#',
       '###D#####D#####D#####',
       '#...................#',
-      '#..b.......b.....K..#',
+      '#..b.............K..#',
       '#...................#',
       '#####D#######D#######',
       '#.........#.........#',
@@ -962,7 +962,7 @@ const LEVELS = [
     extras: [
       { t: 'n', x: 3, z: 2, i: 0 }, { t: 'n', x: 17, z: 6, i: 1 },
       { t: 'a', x: 9, z: 5 }, { t: 'a', x: 6, z: 10 }, { t: 'a', x: 3, z: 14 },
-      { t: 'c', x: 10, z: 10 }
+      { t: 'c', x: 10, z: 10 }, { t: 'b', x: 11, z: 9, cup: -1 }
     ],
     notes: [
       { title: 'Catatan Eyang Sarmi', body: 'Kalau kamu membaca ini, aku sudah tidak sempat menjaga.\n\nAda tiga segel kuning di rumah ini. Jangan dilepas. Dia tidak suka dilihat. Dia hanya suka didengar.\n\nDia mengejar suara langkah dan cahaya.' },
@@ -1154,12 +1154,12 @@ function glowSprite(color, size, y, z, op = 0.85) {
 // =====================================================================
 //  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
 // =====================================================================
-const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null };
+const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null };
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
-  const [gh, bd, bx, wr, dl, ob] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb')]), sleep(25000).then(() => [null, null, null, null, null, null])]);
-  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob;
+  const [gh, bd, bx, wr, dl, ob, cb] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null])]);
+  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb;
 }
 
 function buildKuntiGLB() {
@@ -1828,6 +1828,13 @@ function buildExtra(e, S) {
       L.sources.push({ x, y: 2.4, z, col: 0xffb25c, base: 7, dist: 13, kind: 'lantern', glow: gl, ph: rng() * 9 });
       L.circles.push({ x, z, r: 0.25 });
     }
+  } else if (e.t === 'b' && e.cup && GLB.cupboard) {
+    // Lemari tua menempel ke dinding utara (cup -1) atau selatan (cup 1), menghadap ke lorong. Model: "Old low-poly Cupboard" oleh Ricardo Sanchez, CC-BY 4.0 (satuan model cm).
+    const SCc = 0.0042, dpt = 0.3, zz = z + e.cup * (CELL / 2 - dpt - 0.03);
+    const g = new THREE.Group(); g.position.set(x, 0, zz); g.rotation.y = e.cup < 0 ? -Math.PI / 2 : Math.PI / 2; sc.add(g);
+    const m = GLB.cupboard.clone(true); m.scale.setScalar(SCc); m.position.y = 93 * SCc; g.add(m);
+    m.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone(); o.castShadow = o.receiveShadow = true; if (o.material.map) { o.material.emissive.setHex(0x1a110c); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.4; } });
+    L.boxes.push({ minx: x - 0.66, maxx: x + 0.66, minz: zz - dpt - 0.02, maxz: zz + dpt + 0.02 });
   } else if (e.t === 'b' && ((th === 'gedung' && GLB.bed) || (th === 'rumah' && e.x === 3 && GLB.bed) || (th === 'rumah' && e.x === 15 && e.z === 6 && GLB.oldbed))) {
     // bab 1: tempat tidur besi di lorong (3,10), Old Bed + boneka di kamar kanan (15,6)
     placeBed(e, x, z, th === 'rumah' && e.x === 15);
