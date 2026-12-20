@@ -9,6 +9,6 @@ Game horor orang pertama berbahasa Indonesia: tiga tempat angker, satu senter. D
 - Boneka di bawah tempat tidur bab 1: "the eerie, haunted doll" oleh DEX
   (https://sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), lisensi CC BY 4.0.
   Model dikecilkan sebagai `doll.glb`.
-- Tempat tidur bab 1: "Old Bed" oleh Memorie
+- Tempat tidur kamar di bab 1 (selain tempat tidur besi bawaan): "Old Bed" oleh Memorie
   (https://sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), lisensi CC BY 4.0.
   Tekstur dikecilkan sebagai `oldbed.glb`.

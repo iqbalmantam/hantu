@@ -253,7 +253,7 @@ body.need-rotate #rotate{display:flex}
       </dl>
       <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Senter, Lari, dan Jongkok ada di kanan bawah.</p>
     </div>
-    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Tempat tidur bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
+    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
     <div class="actions">
       <button class="btn ghost" id="btn-reset">Hapus progres</button>
       <button class="btn" id="btn-settings-back">Kembali</button>
@@ -1784,10 +1784,9 @@ function updateDolls(dt) {
     if (!seen && dist < 8 && d.out < 0.3) { d.out = Math.min(0.3, d.out + dt * 0.04); d.g.position.z = (d.base + d.out) * d.open; }
   });
 }
-function placeBed(e, x, z) {
-  const sc = L.scene, turn = e.turn !== undefined ? e.turn : (L.theme === 'rumah' ? 1 : 0), SB = 0.92;
+function placeBed(e, x, z, old) {
+  const sc = L.scene, turn = e.turn !== undefined ? e.turn : (old ? 0 : L.theme === 'rumah' ? 1 : 0), SB = 0.92;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn ? Math.PI / 2 : 0; sc.add(g);
-  const old = L.theme === 'rumah' && GLB.oldbed;
   const m = (old ? GLB.oldbed : GLB.bed).clone(true); m.scale.setScalar(old ? 0.0041 : SB); g.add(m); // Old Bed: Memorie, CC-BY 4.0 (satuan model cm)
   m.traverse(o => {
     if (!o.isMesh) return;
@@ -1798,7 +1797,7 @@ function placeBed(e, x, z) {
       o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -4; o.material.polygonOffsetUnits = -4;
     } else { o.castShadow = true; o.receiveShadow = true; o.material.emissive && o.material.emissive.setHex(0x120c0a); }
   });
-  if (GLB.doll && L.theme === 'rumah') placeDoll(g, turn, x, z, old ? 0.62 : 0.2);
+  if (GLB.doll && old) placeDoll(g, turn, x, z, 0.62);
   const hl = old ? 1.05 : 1.12, hw = old ? 0.85 : 0.62;
   L.boxes.push(turn ? { minx: x - hw, maxx: x + hw, minz: z - hl, maxz: z + hl } : { minx: x - hl, maxx: x + hl, minz: z - hw, maxz: z + hw });
 }
@@ -1829,8 +1828,9 @@ function buildExtra(e, S) {
       L.sources.push({ x, y: 2.4, z, col: 0xffb25c, base: 7, dist: 13, kind: 'lantern', glow: gl, ph: rng() * 9 });
       L.circles.push({ x, z, r: 0.25 });
     }
-  } else if (e.t === 'b' && (th === 'gedung' ? GLB.bed : (th === 'rumah' && e.x === 3 && (GLB.oldbed || GLB.bed)))) {
-    placeBed(e, x, z);
+  } else if (e.t === 'b' && ((th === 'gedung' && GLB.bed) || (th === 'rumah' && e.x === 3 && GLB.bed) || (th === 'rumah' && e.x === 15 && e.z === 6 && GLB.oldbed))) {
+    // bab 1: tempat tidur besi di lorong (3,10), Old Bed + boneka di kamar kanan (15,6)
+    placeBed(e, x, z, th === 'rumah' && e.x === 15);
   } else if (e.t === 'b') {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rng() < 0.5 ? 0 : Math.PI / 2; sc.add(g);
     if (th === 'rumah') {
