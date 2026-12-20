@@ -6,3 +6,6 @@ Game horor orang pertama berbahasa Indonesia: tiga tempat angker, satu senter. D
 - Hantu bab 1: "Demonic Warrior - Dark Fantasy Character" oleh adhamasalah, lisensi CC BY 4.0
   (https://sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd).
   Model dikecilkan (jumlah poligon dan ukuran tekstur) sebagai `warrior.glb`.
+- Boneka di bawah tempat tidur bab 1: "the eerie, haunted doll" oleh DEX
+  (https://sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), lisensi CC BY 4.0.
+  Model dikecilkan sebagai `doll.glb`.

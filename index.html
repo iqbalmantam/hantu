@@ -253,7 +253,7 @@ body.need-rotate #rotate{display:flex}
       </dl>
       <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Senter, Lari, dan Jongkok ada di kanan bawah.</p>
     </div>
-    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini.</p>
+    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
     <div class="actions">
       <button class="btn ghost" id="btn-reset">Hapus progres</button>
       <button class="btn" id="btn-settings-back">Kembali</button>
@@ -1154,12 +1154,12 @@ function glowSprite(color, size, y, z, op = 0.85) {
 // =====================================================================
 //  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
 // =====================================================================
-const GLB = { ghost: null, bed: null, box: null, warrior: null };
+const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null };
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
-  const [gh, bd, bx, wr] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb')]), sleep(25000).then(() => [null, null, null, null])]);
-  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr;
+  const [gh, bd, bx, wr, dl] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb')]), sleep(25000).then(() => [null, null, null, null, null])]);
+  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl;
 }
 
 function buildKuntiGLB() {
@@ -1758,6 +1758,32 @@ function buildDecals() {
 
 // ---------- perabot, cahaya, benda ambil ----------
 function addBox(parent, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
+// Boneka di bawah tempat tidur (bab 1). Model: "the eerie, haunted doll" oleh DEX, CC-BY 4.0.
+// Berbaring miring menghadap sisi yang terbuka ke lorong. Merayap pelan keluar saat tidak dilihat.
+function placeDoll(bedG, turn, x, z) {
+  const cx = toCX(x), cz = toCZ(z), nx = turn ? 1 : 0, nz = turn ? 0 : 1;
+  const open = isWallCh(chAt(cx + nx, cz + nz)) && !isWallCh(chAt(cx - nx, cz - nz)) ? -1 : 1;
+  const dg = new THREE.Group(), pv = new THREE.Group(), mdl = GLB.doll.clone(true), SC = 0.32;
+  mdl.scale.setScalar(SC); pv.rotation.z = Math.PI / 2; pv.add(mdl); dg.add(pv);
+  mdl.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone(); o.castShadow = false; o.receiveShadow = true;
+    if (o.material.map) { o.material.emissive.setHex(0x2a211a); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.5; }
+  });
+  dg.position.set(0.12, 0.15, open * 0.2); dg.rotation.y = open > 0 ? 0 : Math.PI;
+  bedG.add(dg);
+  (L.dolls = L.dolls || []).push({ g: dg, open, out: 0, base: 0.2 });
+}
+const _dv = new THREE.Vector3(), _dw = new THREE.Vector3();
+function updateDolls(dt) {
+  if (!L.dolls) return;
+  camera.getWorldDirection(_dv);
+  L.dolls.forEach(d => {
+    d.g.getWorldPosition(_dw); const dx = _dw.x - camera.position.x, dz = _dw.z - camera.position.z, dist = Math.hypot(dx, dz) || 1;
+    const seen = (dx * _dv.x + dz * _dv.z) / dist > 0.8 && dist < 12;
+    if (!seen && dist < 8 && d.out < 0.3) { d.out = Math.min(0.3, d.out + dt * 0.04); d.g.position.z = (d.base + d.out) * d.open; }
+  });
+}
 function placeBed(e, x, z) {
   const sc = L.scene, turn = e.turn !== undefined ? e.turn : (L.theme === 'rumah' ? 1 : 0), SB = 0.92;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn ? Math.PI / 2 : 0; sc.add(g);
@@ -1770,6 +1796,7 @@ function placeBed(e, x, z) {
       o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -4; o.material.polygonOffsetUnits = -4;
     } else { o.castShadow = true; o.receiveShadow = true; o.material.emissive && o.material.emissive.setHex(0x120c0a); }
   });
+  if (GLB.doll && L.theme === 'rumah') placeDoll(g, turn, x, z);
   const hl = 1.12, hw = 0.62;
   L.boxes.push(turn ? { minx: x - hw, maxx: x + hw, minz: z - hl, maxz: z + hl } : { minx: x - hl, maxx: x + hl, minz: z - hw, maxz: z + hw });
 }
@@ -2427,6 +2454,7 @@ function srcFlicker(s, t) {
   return 0.92 + Math.sin(t * 2.3 + s.ph) * 0.06;
 }
 function updateVisuals(dt, t) {
+  updateDolls(dt);
   // kedip global
   let gf = 1;
   if (L.flickT > 0) { L.flickT -= dt; gf = (Math.floor(t * 17) % 3 === 0) ? 0.04 : (Math.floor(t * 11) % 4 === 0 ? 0.5 : 1); if (L.flickT <= 0) gf = 1; }
