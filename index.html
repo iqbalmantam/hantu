@@ -400,6 +400,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const smoothNoise = (t, sd) => (Math.sin(t * 1.7 + sd) + Math.sin(t * 2.9 + sd * 2.3) * 0.6 + Math.sin(t * 4.3 + sd * 0.7) * 0.35) / 1.95;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function mulberry32(a) {
@@ -1295,16 +1297,21 @@ function buildKuntiGLB() {
   });
   const glow = glowSprite(0xff2a1a, 0.6, 1.62, 0.22, 0.4); pivot.add(glow);
   const obj = { kind: 'kunti', group: g, height: 2.1, floats: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
+  const S = { rx: 0, ry: 0, rz: 0, py: 0 }, seed = Math.random() * 10;
   obj.update = function (t, dt) {
-    const A = obj.aggro || 0; U.uT.value = t; U.uA.value = A;
+    const A = obj.aggro || 0, V = clamp(obj.vel || 0, 0, 1.4), Vm = Math.min(V, 1); U.uT.value = t; U.uA.value = A;
     obj.tw -= dt;
-    if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.14; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.5; }
+    if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.18; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.5; }
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
-    pivot.rotation.x = 0.04 + A * 0.3 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.12 : 0);
-    pivot.rotation.z = tw ? obj.tz : Math.sin(t * 0.8) * 0.035 + (A > 0.5 ? (Math.random() - 0.5) * 0.05 : 0);
-    pivot.rotation.y = tw ? obj.tx : Math.sin(t * 0.5) * 0.08;
-    pivot.position.y = Math.sin(t * 1.3) * 0.03 + A * 0.04;
-    glow.material.opacity = (0.3 + A * 0.4) * (0.8 + 0.2 * Math.sin(t * 9));
+    const bank = clamp(-(obj.turn || 0) * 0.06, -0.16, 0.16);
+    const trx = 0.04 + A * 0.3 + Vm * 0.1 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.12 : 0);
+    const trz = Math.sin(t * 0.8 + seed) * 0.035 + bank + (tw ? obj.tz : 0) + smoothNoise(t, seed) * 0.025 * A;
+    const try_ = tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.08;
+    const k = tw ? 18 : 7;
+    S.rx = damp(S.rx, trx, k, dt); S.rz = damp(S.rz, trz, k, dt); S.ry = damp(S.ry, try_, k, dt);
+    S.py = damp(S.py, Math.sin(t * 1.3 + seed) * 0.03 + Math.sin(t * 2.6) * 0.008 * Vm + A * 0.04, 6, dt);
+    pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py;
+    glow.material.opacity = (0.3 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   mdl.traverse(o => { if (o.isMesh) addRim(o.material, 0xaac4ff, 0.5); });
   addAura(obj, g, { mist: 0x9fb2c8, ember: 0xffffff, embers: 0, rim: 0.55 });
@@ -1326,15 +1333,19 @@ function buildPrajuritGLB() {
   const glow = glowSprite(0xff2a1a, 0.38, 2.12, 0.24, 0.28); pivot.add(glow);
   const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, atk: null, atkK: 0, hitFlash: 0 };
   const ease = k => k * k * (3 - 2 * k);
-  obj.update = function (t, dt, moving) {
-    const A = obj.aggro || 0, w = 5.2 + A * 2.8, ph = Math.sin(t * w), K = obj.atkK || 0;
-    let rx = 0.06 + A * 0.22 + (moving ? Math.sin(t * w * 2) * 0.015 : Math.sin(t * 1.1) * 0.01);
-    let py = moving ? Math.abs(ph) * 0.07 : Math.sin(t * 1.4) * 0.012;
-    let rz = moving ? ph * 0.05 : Math.sin(t * 0.7) * 0.015, ry;
+  const S = { rx: 0, ry: 0, rz: 0, py: 0 }, seed = Math.random() * 10;
+  obj.update = function (t, dt) {
+    const A = obj.aggro || 0, V = Math.min(1, obj.vel || 0), G = obj.gait || 0, ph = Math.sin(G), K = obj.atkK || 0;
     obj.tw -= dt;
-    if (obj.tw <= 0) { obj.tw = rand(1.6, 3.8) / (1 + A * 2); obj.twk = 0.16; obj.tx = (Math.random() - 0.5) * 0.5; }
+    if (obj.tw <= 0) { obj.tw = rand(1.6, 3.8) / (1 + A * 2); obj.twk = 0.18; obj.tx = (Math.random() - 0.5) * 0.5; }
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
-    ry = tw ? obj.tx : Math.sin(t * 0.6) * 0.05;
+    const bank = clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1);
+    const k = tw ? 18 : 9;
+    S.rx = damp(S.rx, 0.06 + A * 0.22 + V * 0.05 + Math.sin(G * 2) * 0.015 * V + Math.sin(t * 1.1) * 0.01 * (1 - V), k, dt);
+    S.rz = damp(S.rz, ph * 0.05 * V + Math.sin(t * 0.7 + seed) * 0.015 * (1 - V) + bank, k, dt);
+    S.ry = damp(S.ry, (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
+    S.py = damp(S.py, Math.abs(ph) * 0.07 * V + Math.sin(t * 1.4 + seed) * 0.012 * (1 - V), 16, dt);
+    let rx = S.rx, py = S.py, rz = S.rz, ry = S.ry;
     let gl = 0;
     if (obj.atk === 'windup') { rx = lerp(rx, -0.4, ease(K)); py += K * 0.2; rz += Math.sin(t * 42) * 0.025 * K; ry = 0; gl = K * 0.5; }
     else if (obj.atk === 'strike') { rx = lerp(-0.4, 0.8, Math.min(1, K * 2.4)); py -= 0.06; ry = 0; gl = 0.5; }
@@ -1547,16 +1558,27 @@ function buildGLBGhost(c) {
   const glow = glowSprite(c.glowC, 0.5, c.eyeY, c.eyeZ, 0.28); pivot.add(glow);
   const obj = { kind: c.kind, group: g, height: c.h, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
   obj[c.move] = true;
-  let hopT = 0;
-  obj.update = function (t, dt, moving) {
-    const A = obj.aggro || 0; obj.tw -= dt;
-    if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.14; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.4; }
+  const S = { rx: 0, ry: 0, rz: 0, py: 0, sx: 1, sy: 1 }, seed = Math.random() * 10;
+  obj.update = function (t, dt) {
+    const A = obj.aggro || 0, V = clamp(obj.vel || 0, 0, 1.4), Vm = Math.min(V, 1), G = obj.gait || 0, walks = c.move === 'walks';
+    obj.tw -= dt;
+    if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.16; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.4; }
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
-    pivot.rotation.x = c.lean + A * 0.22 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.1 : 0);
-    pivot.rotation.z = tw ? obj.tz : Math.sin(t * 0.8) * 0.03 + (A > 0.5 ? (Math.random() - 0.5) * 0.05 : 0);
-    pivot.rotation.y = tw ? obj.tx : Math.sin(t * 0.5) * 0.07;
-    pivot.position.y = c.move === 'walks' ? (moving ? Math.abs(Math.sin(t * (5 + A * 3))) * 0.06 : Math.sin(t * 1.4) * 0.012) : Math.sin(t * 1.3) * 0.03 + A * 0.04;
-    glow.material.opacity = (0.22 + A * 0.4) * (0.8 + 0.2 * Math.sin(t * 9));
+    const breathe = Math.sin(t * 1.3 + seed) * 0.012, nz = smoothNoise(t, seed);
+    const bank = clamp(-(obj.turn || 0) * 0.045, -0.12, 0.12);
+    const trx = c.lean + A * 0.22 + Vm * 0.06 + Math.sin(t * 0.9) * 0.02 + (walks ? Math.sin(G * 2) * 0.012 * Vm : 0) + (tw ? 0.1 : 0);
+    const trz = (walks ? Math.sin(G) * 0.05 * Vm : 0) + Math.sin(t * 0.8 + seed) * 0.03 * (1 - Vm * 0.5) + bank + (tw ? obj.tz : 0) + nz * 0.02 * A;
+    const try_ = (walks ? Math.sin(G) * 0.08 * Vm : 0) + (tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.07);
+    const k = tw ? 20 : 8;
+    S.rx = damp(S.rx, trx, k, dt); S.rz = damp(S.rz, trz, k, dt); S.ry = damp(S.ry, try_, k, dt);
+    let tpy = walks ? Math.abs(Math.sin(G)) * 0.06 * Vm + breathe * (1 - Vm) : Math.sin(t * 1.3) * 0.03 + A * 0.04, tsy = 1, tsx = 1;
+    if (!walks && obj.hopPh !== undefined) { // pocong: regang di udara, menekuk saat mendarat
+      const ph = obj.hopPh, crouch = ph > 0.6 ? Math.sin((ph - 0.6) / 0.4 * Math.PI) * 0.07 : 0, stretch = ph < 0.6 ? Math.sin(ph / 0.6 * Math.PI) * 0.035 : 0;
+      tsy = 1 - crouch + stretch; tsx = 1 + crouch * 0.6 - stretch * 0.5; tpy = 0;
+    }
+    S.py = damp(S.py, tpy, 14, dt); S.sy = damp(S.sy, tsy, 22, dt); S.sx = damp(S.sx, tsx, 22, dt);
+    pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py; pivot.scale.set(S.sx, S.sy, S.sx);
+    glow.material.opacity = (0.22 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   addAura(obj, g, { mist: c.mist, ember: c.ember, embers: c.embers, rim: c.rim });
   return finishGhost(obj);
@@ -2500,7 +2522,7 @@ function hurtPlayer(dmg) {
 }
 function ghostVisual(dt, t, moving) {
   const s = L.stalker, o = s.obj; o.group.rotation.y = s.yaw; o.group.rotation.z = 0; o.group.position.set(s.x, 0, s.z);
-  o.aggro = lerp(o.aggro || 0, 1, 1 - Math.exp(-dt * 6));
+  o.aggro = lerp(o.aggro || 0, 1, 1 - Math.exp(-dt * 6)); o.vel = damp(o.vel || 0, 0, 9, dt); s.v = damp(s.v || 0, 0, 9, dt);
   if (o.light) o.light.intensity = (s.atk === 'windup' || s.atk === 'strike' ? 4 : 2.6) * (0.65 + 0.35 * Math.random());
   o.update(t, dt, moving); if (o.glow) o.glow.material.opacity = 0.9;
   P.danger = lerp(P.danger, 1, 1 - Math.exp(-dt * 3)); L.threat = 1; P.shake = Math.max(P.shake, 0.12);
@@ -2682,12 +2704,13 @@ function updateStalker(dt, t) {
   if (def.combat && s.state === 'chase') s.idle = 0;
   if (s.idle > 0) { s.idle -= dt; speed = 0; }
   if (def.combat && s.state === 'chase' && d < 1.7) speed = 0;
+  s.v = damp(s.v || 0, speed, speed > (s.v || 0) ? 4.5 : 8, dt); if (s.v < 0.02 && speed === 0) s.v = 0;
 
   // gerak
   let mx = 0, mz = 0, moving = false, tx = null, tz = null;
   if (s.state === 'chase' && los && d < 5) { tx = P.x; tz = P.z; }
   else if (s.path.length) { tx = cellX(s.path[0][0]); tz = cellZ(s.path[0][1]); }
-  if (tx !== null && speed > 0) {
+  if (tx !== null && s.v > 0) {
     const door = s.path.length ? L.doorAt.get(s.path[0][0] + ',' + s.path[0][1]) : null;
     if (door && !door.open && !(s.state === 'chase' && los && d < 5)) {
       s.doorWait = (s.doorWait || 0) + dt;
@@ -2695,29 +2718,33 @@ function updateStalker(dt, t) {
     } else {
       let k = 1;
       if (o.hops) { // pocong melompat
-        s.hopT += dt; const cyc = 0.95, ph = (s.hopT % cyc) / cyc, air = ph < 0.6;
-        k = air ? 2.1 : 0.0; o.group.position.y = air ? Math.sin(ph / 0.6 * Math.PI) * 0.5 : 0;
+        s.hopT += dt * Math.min(1.25, 0.6 + s.v / Math.max(0.1, def.chaseSpeed) * 0.5); const cyc = 0.95, ph = (s.hopT % cyc) / cyc, air = ph < 0.6;
+        k = air ? 3.2 * Math.sin(ph / 0.6 * Math.PI) : 0.0; o.group.position.y = air ? Math.sin(ph / 0.6 * Math.PI) * 0.5 : 0; o.hopPh = ph;
         if (!air && s.wasAir) { if (AU.ctx && d < 40) sfxHop(makePanner(s.x, 0.2, s.z, 0.3)); if (d < 9) P.shake = Math.max(P.shake, (9 - d) / 9 * 0.9); }
         s.wasAir = air;
       }
       const ddx = tx - s.x, ddz = tz - s.z, dd = Math.hypot(ddx, ddz);
       if (dd > 0.05) {
-        const step = Math.min(dd, speed * k * dt); mx = ddx / dd; mz = ddz / dd; s.x += mx * step; s.z += mz * step; moving = true;
+        const step = Math.min(dd, s.v * k * dt); mx = ddx / dd; mz = ddz / dd; s.x += mx * step; s.z += mz * step; moving = true;
       }
       if (s.path.length && Math.hypot(cellX(s.path[0][0]) - s.x, cellZ(s.path[0][1]) - s.z) < 0.15) s.path.shift();
     }
   }
   s.moving = moving;
-  if (moving) s.yaw = lerpAngle(s.yaw, Math.atan2(mx, mz), 1 - Math.exp(-dt * 7));
-  if (s.state === 'chase' && d < 8) s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
+  const yaw0 = s.yaw;
+  if (moving) s.yaw = lerpAngle(s.yaw, Math.atan2(mx, mz), 1 - Math.exp(-dt * 6));
+  if (s.state === 'chase' && d < 8) s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 7));
+  o.turn = damp(o.turn || 0, Math.atan2(Math.sin(s.yaw - yaw0), Math.cos(s.yaw - yaw0)) / Math.max(dt, 1e-3), 7, dt);
+  o.vel = s.v / Math.max(0.1, def.chaseSpeed * 0.8); o.gait = (o.gait || 0) + s.v * dt * 2.6;
+  if (o.hops && !moving) { o.hopPh = undefined; o.group.position.y = damp(o.group.position.y, 0, 14, dt); }
   o.group.rotation.y = s.yaw;
   let yy = o.group.position.y;
   if (o.floats) yy = 0.12 + Math.sin(t * 1.6) * 0.06;
   else if (!o.hops) yy = 0;
   o.group.position.set(s.x, yy, s.z);
   o.aggro = lerp(o.aggro || 0, s.state === 'chase' ? 1 : s.state === 'search' ? 0.3 : 0, 1 - Math.exp(-dt * 4));
-  o.group.rotation.z = o.aggro > 0.5 ? (Math.random() - 0.5) * 0.06 * o.aggro : 0;
-  if (o.light) o.light.intensity = (s.state === 'chase' ? 2.6 : 0.9) * (0.65 + 0.35 * Math.random()) * clamp((26 - d) / 18, 0, 1);
+  o.group.rotation.z = o.aggro > 0.5 ? Math.sin(t * 31) * 0.012 * o.aggro : 0;
+  if (o.light) o.light.intensity = (s.state === 'chase' ? 2.6 : 0.9) * (0.8 + 0.2 * Math.sin(t * 11) * Math.sin(t * 4.7)) * clamp((26 - d) / 18, 0, 1);
   if (s.state === 'chase' && d > 4) { s.roarT -= dt; if (s.roarT <= 0) { s.roarT = rand(5, 8); sfxGhostRoar(def.stalker, s.x, s.z); } }
   o.update(t, dt, moving);
   if (o.glow) o.glow.material.opacity = clamp((30 - d) / 22, 0, 0.9);
