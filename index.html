@@ -1045,7 +1045,7 @@ const LEVELS = [
     combat: { hp: 180 },
     keyName: 'Segel', keyKind: 'seal', keyPlural: 'segel kuning', unit: 'Segel',
     stalker: 'prajurit', apparitions: ['kunti'], chaseSpeed: 2.75, patrolSpeed: 1.35, wallH: 3.5,
-    fog: [0x040307, 0.17], hemi: [0x2c3d60, 0x1c130c, 0.2], surface: 'kayu',
+    fog: [0x07050c, 0.125], hemi: [0x2c3d60, 0x1c130c, 0.75], surface: 'kayu',
     start: 'Rumah ini kosong tiga puluh tahun. Lalu kenapa lilinnya masih menyala?',
     caught: 'Senter bergetar. Cakar dingin menutup mulutmu sebelum sempat berteriak.',
     hint: 'Ambil keris pusaka di lemari lorong. Tebas saat ia selesai menyerang, mundur saat ia mengangkat tangan.',
@@ -1088,7 +1088,7 @@ const LEVELS = [
     objective: 'Kumpulkan 3 kartu akses untuk membuka pintu keluar.',
     keyName: 'Kartu', keyKind: 'card', keyPlural: 'kartu akses', unit: 'Kartu',
     stalker: 'pocong', apparitions: ['kunti', 'bayangan'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
-    fog: [0x030708, 0.15], hemi: [0x3e5c55, 0x141b19, 0.2], surface: 'ubin',
+    fog: [0x040a0b, 0.115], hemi: [0x3e5c55, 0x141b19, 0.7], surface: 'ubin',
     start: 'Bau obat dan lumut. Di suatu tempat, lampu neon berdengung sendirian.',
     caught: 'Bunyi lompatan berhenti tepat di belakangmu. Kain kafan itu sudah menyentuh pundakmu.',
     hint: 'Pocong melompat mengikuti bunyi. Jangan berlari di koridor panjang tanpa jalan keluar.',
@@ -1131,7 +1131,7 @@ const LEVELS = [
     objective: 'Cari 3 jimat di sudut makam, lalu buka gerbang besi.',
     keyName: 'Jimat', keyKind: 'amulet', keyPlural: 'jimat', unit: 'Jimat',
     stalker: 'kunti', apparitions: ['pocong', 'bayangan'], chaseSpeed: 3.25, patrolSpeed: 1.6, wallH: 3.2,
-    fog: [0x05080f, 0.095], hemi: [0x445c85, 0x151d14, 0.34], surface: 'tanah',
+    fog: [0x070b14, 0.075], hemi: [0x445c85, 0x151d14, 0.8], surface: 'tanah',
     start: 'Angin membawa wangi melati. Tidak ada bunga melati di sini.',
     caught: 'Tawa itu berhenti. Rambut panjang menutup seluruh pandanganmu.',
     hint: 'Tawa yang berhenti berarti dia sudah dekat. Pohon dan dinding bisa menghalangi pandangannya.',
@@ -1502,7 +1502,7 @@ function buildGhost(kind) { return kind === 'kunti' ? (GLB.ghost ? buildKuntiGLB
 const stageEl = $('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.3;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stageEl.appendChild(renderer.domElement);
@@ -1533,9 +1533,10 @@ const GradeShader = {
       col = mix(vec3(l), col, 0.88 - scare*0.45);
       col += vec3(-0.004, 0.002, 0.008) * (1.0 - smoothstep(0.0, 0.2, l));
       float g = hash(vUv*res + fract(time)*91.0) - 0.5;
-      col += g * 0.034 * (1.0 - clamp(l,0.0,1.0)*0.6);
+      col += g * 0.022 * (1.0 - clamp(l,0.0,1.0)*0.6);
       float vig = smoothstep(1.0, 0.22, length(c)*1.35);
-      col *= mix(0.14 - danger * 0.06, 1.0, vig);
+      col = pow(max(col, vec3(0.0)), vec3(0.82));
+      col *= mix(0.34 - danger * 0.1, 1.0, vig);
       float edge = smoothstep(0.22, 0.78, length(c));
       col = mix(col, col*vec3(1.9,0.35,0.3), danger*edge*0.85);
       col = mix(col, vec3(l*1.7,l*0.2,l*0.2), scare*0.5);
