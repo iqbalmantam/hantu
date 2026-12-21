@@ -16,3 +16,4 @@ Game horor orang pertama berbahasa Indonesia: tiga tempat angker, satu senter. D
   (https://sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), lisensi CC BY 4.0.
   Tekstur dikecilkan sebagai `cupboard.glb`.
 - Keris Pusaka (senjata bab 1): "Red Skull Keris" oleh kevinliano (https://sketchfab.com/3d-models/red-skull-keris-919ec2a65e08490eb0b5fdeeef7f8415), CC BY 4.0
+- Hantu perawat, makhluk buas, dan pocong (bab 2-3): model 3D unggahan pemilik game; kredit kreator akan dilengkapi
