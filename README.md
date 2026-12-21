@@ -15,3 +15,4 @@ Game horor orang pertama berbahasa Indonesia: tiga tempat angker, satu senter. D
 - Lemari di lorong bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez
   (https://sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), lisensi CC BY 4.0.
   Tekstur dikecilkan sebagai `cupboard.glb`.
+- Keris Pusaka (senjata bab 1): "Red Skull Keris" oleh kevinliano (https://sketchfab.com/3d-models/red-skull-keris-919ec2a65e08490eb0b5fdeeef7f8415), CC BY 4.0

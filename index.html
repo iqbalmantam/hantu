@@ -163,6 +163,31 @@ body.is-touch #hud-obj{top:12px;font-size:13px;max-width:34vw}
 body.is-touch #subtitle{bottom:14px;max-width:46vw;font-size:16px}
 body.is-touch #prompt{top:64%;font-size:14px}
 
+
+/* ---------- tempur bab 1 ---------- */
+#hurt{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(120,0,0,0) 22%,rgba(150,8,8,.55) 68%,rgba(70,0,0,.92) 100%)}
+#hp-row{display:none}
+body.combat #hp-row{display:grid}
+#hp-fill{background:linear-gradient(90deg,#7a0c0c,#e0463a);transition:background .2s}
+#hp-fill.low{background:linear-gradient(90deg,#b01212,#ff5a4a);animation:denyut .7s infinite}
+@keyframes denyut{50%{filter:brightness(1.6)}}
+#hud-boss{position:absolute;top:50px;left:50%;transform:translateX(-50%);width:min(340px,48vw);text-align:center;opacity:0;transition:opacity .35s}
+#hud-boss.show{opacity:1}
+#hud-boss .bn{font-family:var(--judul);font-size:13px;letter-spacing:.04em;color:#e9d8b8}
+#hud-boss .bbar{margin-top:5px;height:8px;background:rgba(255,255,255,.12);border:1px solid rgba(224,70,58,.45);border-radius:2px;overflow:hidden}
+#boss-fill{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#6e0a0a,#e0463a);transition:transform .18s}
+#hud-boss.rage #boss-fill{background:linear-gradient(90deg,#b01212,#ff8a3a)}
+#hud-weapon{display:none;left:50%;bottom:22px;transform:translateX(-50%);align-items:center;gap:10px;padding:8px 14px;font-family:var(--judul);font-size:14px;color:var(--kertas);overflow:hidden}
+body.armed #hud-weapon{display:flex}
+#hud-weapon svg{width:22px;height:22px;stroke:#ff6a4a;fill:rgba(255,80,50,.25);stroke-width:1.5;filter:drop-shadow(0 0 5px rgba(255,70,40,.7))}
+#hud-weapon .wkey{font-size:11px}
+#hud-weapon .wcd{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ff6a4a;transform-origin:left;transform:scaleX(0)}
+body.is-touch #hud-weapon{display:none!important}
+#tb-atk{display:none;width:76px;height:76px;right:calc(92px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom));font-size:15px;opacity:.9;background:rgba(150,20,16,.5);border-color:#ff6a4a;color:#ffe9dc}
+body.armed.is-touch #tb-atk{display:flex}
+#tb-atk:active{background:rgba(255,90,60,.7)}
+@media (prefers-reduced-motion:reduce){#hp-fill.low{animation:none}}
+
 /* ---------- minta putar ke landscape ---------- */
 #rotate{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#030202;text-align:center;padding:24px;font-family:var(--judul);font-size:20px;color:var(--kertas)}
 body.need-rotate #rotate{display:flex}
@@ -181,6 +206,7 @@ body.need-rotate #rotate{display:flex}
 <div id="grain"></div>
 <div id="blood"></div>
 <div id="flash"></div>
+<div id="hurt"></div>
 
 <div id="hud" class="hidden">
   <div id="crosshair"></div>
@@ -189,7 +215,16 @@ body.need-rotate #rotate{display:flex}
     <div class="lbl" id="key-label">Segel 0/3</div>
   </div>
   <div id="hud-obj"></div>
+  <div id="hud-boss" aria-hidden="true"><span class="bn">Penjaga Rumah</span><div class="bbar"><i id="boss-fill"></i></div></div>
+  <div id="hud-weapon" class="hud-panel" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M2 21c3-1 3-3 6-4s3-3 6-4 3-3 7-6l-2 6c-1 3-3 3-5 5s-4 2-6 3z"/><path d="M14 4c1 1 2 1 3 1M17 9l3 1"/></svg>
+    <span class="wname">Keris Pusaka</span><kbd class="wkey">Klik</kbd><i class="wcd" id="wcd"></i>
+  </div>
   <div id="hud-bars" class="hud-panel">
+    <div class="bar-row" id="hp-row">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.6-9.3-9.2C1 8 3 4.5 6.4 4.5c2 0 3.6 1 5.6 3.2 2-2.2 3.6-3.2 5.6-3.2C21 4.5 23 8 21.3 11.8 19 16.4 12 21 12 21z"/></svg>
+      <div class="bar"><i id="hp-fill"></i></div><span id="hp-txt">100</span>
+    </div>
     <div class="bar-row">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V7z"/><path d="M9 11h6"/></svg>
       <div class="bar"><i id="bat-fill"></i></div><span id="bat-txt">100%</span>
@@ -212,6 +247,7 @@ body.need-rotate #rotate{display:flex}
     <button class="tbtn" id="tb-crouch">Jongkok</button>
     <button class="tbtn" id="tb-flash">Senter</button>
     <button class="tbtn" id="tb-act">Ambil</button>
+    <button class="tbtn" id="tb-atk" aria-label="Tebas dengan keris">Tebas</button>
   </div>
 </div>
 
@@ -249,11 +285,12 @@ body.need-rotate #rotate{display:flex}
         <dt><kbd>C</kbd></dt><dd>Berjongkok, langkah nyaris tak terdengar</dd>
         <dt><kbd>F</kbd></dt><dd>Senter. Cahaya menarik perhatian.</dd>
         <dt><kbd>E</kbd></dt><dd>Ambil, buka, baca</dd>
+        <dt><kbd>Klik</kbd><kbd>Spasi</kbd></dt><dd>Tebas dengan keris (setelah ditemukan)</dd>
         <dt><kbd>M</kbd></dt><dd>Matikan atau nyalakan musik</dd>
       </dl>
-      <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Senter, Lari, dan Jongkok ada di kanan bawah.</p>
+      <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Tebas (setelah keris ditemukan), Senter, Lari, dan Jongkok ada di kanan bawah.</p>
     </div>
-    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Lemari bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez (sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), CC BY 4.0. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0.</p>
+    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Lemari bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez (sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), CC BY 4.0. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0. Keris Pusaka: "Red Skull Keris" oleh kevinliano (sketchfab.com/3d-models/red-skull-keris-919ec2a65e08490eb0b5fdeeef7f8415), CC BY 4.0.</p>
     <div class="actions">
       <button class="btn ghost" id="btn-reset">Hapus progres</button>
       <button class="btn" id="btn-settings-back">Kembali</button>
@@ -591,6 +628,29 @@ function sfxBreath(p) {
   N({ dur: 1.4, type: 'bandpass', freq: 650, freqEnd: 380, q: 1.2, vol: 0.28, attack: 0.55, dest: p });
   N({ dur: 1.6, type: 'bandpass', freq: 480, freqEnd: 820, q: 1.2, vol: 0.24, attack: 0.5, delay: 1.7, dest: p });
 }
+// ---- suara tempur
+function sfxSwing() { N({ dur: 0.3, type: 'bandpass', freq: 450, freqEnd: 2800, q: 1.1, vol: 0.34, attack: 0.07 }); N({ dur: 0.22, type: 'highpass', freq: 3200, vol: 0.09, attack: 0.05, delay: 0.04 }); }
+function sfxKerisHit(crit) {
+  N({ dur: 0.09, type: 'highpass', freq: 2600, vol: 0.55 });
+  T({ freq: 1180, dur: 1.0, vol: 0.3, rev: 0.5 }); T({ freq: 1771, dur: 0.7, vol: 0.18, rev: 0.4 }); T({ freq: 2650, dur: 0.5, vol: 0.1 });
+  T({ freq: 140, freqEnd: 48, dur: 0.28, vol: 0.55 });
+  if (crit) { T({ freq: 880, dur: 1.6, vol: 0.24, rev: 0.8 }); T({ freq: 90, freqEnd: 30, dur: 0.7, vol: 0.6, rev: 0.4 }); }
+}
+function sfxGhostHurt(x, z) { const p = makePanner(x, 1.7, z, 0.6);
+  T({ freq: 100, freqEnd: 46, type: 'sawtooth', dur: 0.9, vol: 0.42, attack: 0.02, vib: [18, 8], filter: ['lowpass', 520, 3], dest: p });
+  N({ dur: 0.6, type: 'bandpass', freq: 760, freqEnd: 280, q: 1.5, vol: 0.3, dest: p }); }
+function sfxGhostWindup(x, z) { const p = makePanner(x, 1.8, z, 0.5);
+  T({ freq: 55, freqEnd: 150, type: 'sawtooth', dur: 0.7, vol: 0.45, attack: 0.25, vib: [14, 10], filter: ['lowpass', 420, 3], dest: p });
+  N({ dur: 0.65, type: 'lowpass', freq: 220, freqEnd: 600, vol: 0.34, attack: 0.3, dest: p });
+  T({ freq: 240, freqEnd: 170, type: 'triangle', dur: 0.6, vol: 0.12, dest: p }); }
+function sfxGhostSwing(x, z) { const p = makePanner(x, 1.6, z, 0.3); N({ dur: 0.32, type: 'bandpass', freq: 220, freqEnd: 1000, q: 1, vol: 0.5, attack: 0.05, dest: p }); T({ freq: 80, freqEnd: 40, dur: 0.3, vol: 0.4, dest: p }); }
+function sfxPlayerHurt() { T({ freq: 70, freqEnd: 32, dur: 0.55, vol: 0.85 }); N({ dur: 0.4, type: 'lowpass', freq: 520, freqEnd: 110, vol: 0.65 }); T({ freq: 2300, dur: 1.4, vol: 0.05, delay: 0.1 }); }
+function sfxGhostDie(x, z) { const p = makePanner(x, 1.7, z, 0.9);
+  T({ freq: 150, freqEnd: 28, type: 'sawtooth', dur: 2.4, vol: 0.5, attack: 0.05, vib: [9, 20], filter: ['lowpass', 600, 3], dest: p, rev: 0.8 });
+  N({ dur: 2.0, type: 'lowpass', freq: 500, freqEnd: 90, vol: 0.5, dest: p }); sfxBoom(); }
+function sfxChainBreak() { for (let i = 0; i < 7; i++) { N({ dur: 0.12, type: 'highpass', freq: 3000 + i * 300, vol: 0.4, delay: i * 0.07 }); T({ freq: 1300 + i * 170, dur: 0.35, vol: 0.12, delay: i * 0.07, rev: 0.4 }); }
+  T({ freq: 520, freqEnd: 410, type: 'triangle', dur: 0.8, vol: 0.3, delay: 0.5, rev: 0.6 }); N({ dur: 0.2, type: 'lowpass', freq: 400, vol: 0.5, delay: 0.52 }); }
+function sfxKerisDraw() { N({ dur: 0.7, type: 'highpass', freq: 2000, freqEnd: 7000, vol: 0.3, attack: 0.25 }); T({ freq: 2400, freqEnd: 3300, dur: 1.3, vol: 0.14, rev: 0.6, attack: 0.05 }); T({ freq: 150, freqEnd: 100, dur: 0.7, vol: 0.22 }); }
 function duckMusic(k) { if (AU.musicBus && AU.ctx) AU.musicBus.gain.setTargetAtTime(0.6 * (1 - k * 0.8), AU.ctx.currentTime, 0.7); }
 
 // ---------------- musik latar ----------------
@@ -931,13 +991,14 @@ const LEVELS = [
   {
     id: 1, theme: 'rumah', bab: 'Bab 1', name: 'Rumah Warisan', place: 'Rumah tua di ujung Gang Kenanga',
     intro: 'Eyang meninggal dan kunci rumahnya jatuh ke tanganmu. Tiga segel kuning masih menempel di dalam. Jangan sampai lepas.',
-    objective: 'Temukan 3 segel kuning, lalu keluar lewat pintu depan.',
+    objective: 'Cari kunci lemari, ambil keris pusaka, kumpulkan 3 segel kuning, lalu keluar lewat pintu depan.',
+    combat: { hp: 180 },
     keyName: 'Segel', keyKind: 'seal', keyPlural: 'segel kuning', unit: 'Segel',
     stalker: 'prajurit', apparitions: ['kunti'], chaseSpeed: 2.75, patrolSpeed: 1.35, wallH: 3.5,
     fog: [0x040307, 0.17], hemi: [0x2c3d60, 0x1c130c, 0.2], surface: 'kayu',
     start: 'Rumah ini kosong tiga puluh tahun. Lalu kenapa lilinnya masih menyala?',
     caught: 'Senter bergetar. Cakar dingin menutup mulutmu sebelum sempat berteriak.',
-    hint: 'Sosok bertanduk itu mengejar suara dan cahaya. Berjongkok dan mematikan senter membuatnya kehilangan jejak.',
+    hint: 'Ambil keris pusaka di lemari lorong. Tebas saat ia selesai menyerang, mundur saat ia mengangkat tangan.',
     done: 'Pintu depan berderit terbuka. Di belakangmu, ketiga segel kuning terbakar tanpa api.',
     map: [
       '#####################',
@@ -965,7 +1026,7 @@ const LEVELS = [
       { t: 'c', x: 10, z: 10 }, { t: 'b', x: 11, z: 9, cup: -1 }
     ],
     notes: [
-      { title: 'Catatan Eyang Sarmi', body: 'Kalau kamu membaca ini, aku sudah tidak sempat menjaga.\n\nAda tiga segel kuning di rumah ini. Jangan dilepas. Dia tidak suka dilihat. Dia hanya suka didengar.\n\nDia mengejar suara langkah dan cahaya.' },
+      { title: 'Catatan Eyang Sarmi', body: 'Kalau kamu membaca ini, aku sudah tidak sempat menjaga.\n\nAda tiga segel kuning di rumah ini. Jangan dilepas. Dia tidak suka dilihat. Dia hanya suka didengar.\n\nDia mengejar suara langkah dan cahaya.\n\nKeris pusaka kusimpan di lemari lorong tengah, kuikat rantai dan gembok berduri. Kuncinya kuselipkan di kamar tidur, dekat bantal. Hanya keris itu yang ia takuti.' },
       { title: 'Halaman buku harian', body: 'Malam ketiga. Lampu gantung berkedip setiap kali dia lewat.\n\nAku menandai pintu dengan kapur, tapi dia tetap bisa membukanya.\n\nKalau kamu berlari, dia mendengarnya dari ruangan sebelah.' }
     ],
     texts: ['PERGI', 'DIA DI SINI', 'JANGAN MENENGOK', 'TOLONG'],
@@ -1154,12 +1215,12 @@ function glowSprite(color, size, y, z, op = 0.85) {
 // =====================================================================
 //  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
 // =====================================================================
-const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null };
+const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null, keris: null };
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
-  const [gh, bd, bx, wr, dl, ob, cb] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null])]);
-  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb;
+  const [gh, bd, bx, wr, dl, ob, cb, kr] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null])]);
+  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr;
 }
 
 function buildKuntiGLB() {
@@ -1209,17 +1270,28 @@ function buildPrajuritGLB() {
     m.emissive.setHex(0x3a2420); m.emissiveMap = m.map; m.emissiveIntensity = 0.55;
   });
   const glow = glowSprite(0xff2a1a, 0.9, 2.18, 0.22, 0.4); pivot.add(glow);
-  const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0 };
+  const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, atk: null, atkK: 0, hitFlash: 0 };
+  const ease = k => k * k * (3 - 2 * k);
   obj.update = function (t, dt, moving) {
-    const A = obj.aggro || 0, w = 5.2 + A * 2.8, ph = Math.sin(t * w);
-    pivot.position.y = moving ? Math.abs(ph) * 0.07 : Math.sin(t * 1.4) * 0.012;
-    pivot.rotation.z = moving ? ph * 0.05 : Math.sin(t * 0.7) * 0.015;
-    pivot.rotation.x = 0.06 + A * 0.22 + (moving ? Math.sin(t * w * 2) * 0.015 : Math.sin(t * 1.1) * 0.01);
+    const A = obj.aggro || 0, w = 5.2 + A * 2.8, ph = Math.sin(t * w), K = obj.atkK || 0;
+    let rx = 0.06 + A * 0.22 + (moving ? Math.sin(t * w * 2) * 0.015 : Math.sin(t * 1.1) * 0.01);
+    let py = moving ? Math.abs(ph) * 0.07 : Math.sin(t * 1.4) * 0.012;
+    let rz = moving ? ph * 0.05 : Math.sin(t * 0.7) * 0.015, ry;
     obj.tw -= dt;
     if (obj.tw <= 0) { obj.tw = rand(1.6, 3.8) / (1 + A * 2); obj.twk = 0.16; obj.tx = (Math.random() - 0.5) * 0.5; }
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
-    pivot.rotation.y = tw ? obj.tx : Math.sin(t * 0.6) * 0.05;
-    glow.material.opacity = (0.28 + A * 0.4) * (0.8 + 0.2 * Math.sin(t * 8));
+    ry = tw ? obj.tx : Math.sin(t * 0.6) * 0.05;
+    let gl = 0;
+    if (obj.atk === 'windup') { rx = lerp(rx, -0.4, ease(K)); py += K * 0.2; rz += Math.sin(t * 42) * 0.025 * K; ry = 0; gl = K * 0.5; }
+    else if (obj.atk === 'strike') { rx = lerp(-0.4, 0.8, Math.min(1, K * 2.4)); py -= 0.06; ry = 0; gl = 0.5; }
+    else if (obj.atk === 'recover') { rx = lerp(0.8, rx, ease(K)); ry = 0; }
+    else if (obj.atk === 'stun') { rx = -0.32 + Math.sin(t * 36) * 0.05; rz = Math.sin(t * 31) * 0.1; ry = 0; py -= 0.03; }
+    pivot.position.y = py; pivot.rotation.x = rx; pivot.rotation.z = rz; pivot.rotation.y = ry;
+    glow.material.opacity = (0.28 + A * 0.4 + gl) * (0.8 + 0.2 * Math.sin(t * 8));
+    if (obj.hitFlash > 0) {
+      obj.hitFlash = Math.max(0, obj.hitFlash - dt * 5); obj.flashed = true;
+      obj.mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0xff4a20); m.emissiveIntensity = 0.55 + obj.hitFlash * 2.6; } });
+    } else if (obj.flashed) { obj.flashed = false; obj.mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0x3a2420); m.emissiveIntensity = 0.55; } }); }
   };
   return finishGhost(obj);
 }
@@ -1636,6 +1708,7 @@ function buildLevel(idx) {
 
   // ---- sosok
   L.stalker = makeStalker(def);
+  if (def.combat) setupCombatFX(scene);
   L.apps = def.apparitions.map(k => { const o = buildGhost(k); o.group.visible = false; o.setFade(0); scene.add(o.group); return o; });
   L.app = { active: false, t: 0, obj: null, seen: 0, cool: 18 };
 
@@ -1798,6 +1871,7 @@ function placeBed(e, x, z, old) {
     } else { o.castShadow = true; o.receiveShadow = true; o.material.emissive && o.material.emissive.setHex(0x120c0a); }
   });
   if (GLB.doll && old) placeDoll(g, turn, x, z, 0.62);
+  if (old && L.def.combat) buildBedKey(g);
   const hl = old ? 1.05 : 1.12, hw = old ? 0.85 : 0.62;
   L.boxes.push(turn ? { minx: x - hw, maxx: x + hw, minz: z - hl, maxz: z + hl } : { minx: x - hl, maxx: x + hl, minz: z - hw, maxz: z + hw });
 }
@@ -1835,6 +1909,7 @@ function buildExtra(e, S) {
     const m = GLB.cupboard.clone(true); m.scale.setScalar(SCc); m.position.y = 93 * SCc; g.add(m);
     m.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone(); o.castShadow = o.receiveShadow = true; if (o.material.map) { o.material.emissive.setHex(0x1a110c); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.4; } });
     L.boxes.push({ minx: x - 0.66, maxx: x + 0.66, minz: zz - dpt - 0.02, maxz: zz + dpt + 0.02 });
+    if (L.def.combat) buildCupboardLock(g, x, zz, e.cup);
   } else if (e.t === 'b' && ((th === 'gedung' && GLB.bed) || (th === 'rumah' && e.x === 3 && GLB.bed) || (th === 'rumah' && e.x === 15 && e.z === 6 && GLB.oldbed))) {
     // bab 1: tempat tidur besi di lorong (3,10), Old Bed + boneka di kamar kanan (15,6)
     placeBed(e, x, z, th === 'rumah' && e.x === 15);
@@ -1957,6 +2032,7 @@ function makeStalker(def) {
   obj.group.position.set(sx, 0, sz);
   return {
     obj, kind: def.stalker, x: sx, z: sz, state: 'patrol', path: [], pathT: 0, goal: null, chaseT: 0, searchT: 0, lastX: sx, lastZ: sz,
+    hp: def.combat ? def.combat.hp : 0, hpMax: def.combat ? def.combat.hp : 0, stun: 0, kx: 0, kz: 0, atk: null, atkT: 0, atkDur: 1, atkCD: 0, dead: false, dying: 0, respawnT: 0, enraged: false, struck: false,
     grace: 9, roarT: 6, stepT: 0, hopT: 0, laughT: rand(3, 6), breathT: 2, doorWait: 0, yaw: 0, moving: false, speed: def.patrolSpeed, wasAir: false
   };
 }
@@ -1966,7 +2042,8 @@ function makeStalker(def) {
 // =====================================================================
 let state = 'boot';
 const mv = { f: false, b: false, l: false, r: false, sprint: false, crouch: false };
-const P = { x: 0, z: 0, stamina: 100, tired: false, battery: 100, flashOn: true, keys: 0, bob: 0, stepT: 0, noise: 1.5, crouchT: 0, danger: 0, scare: 0, shake: 0, hbT: 0, tensT: 0, flick: 1 };
+const P = { x: 0, z: 0, stamina: 100, tired: false, battery: 100, flashOn: true, keys: 0, bob: 0, stepT: 0, noise: 1.5, crouchT: 0, danger: 0, scare: 0, shake: 0, hbT: 0, tensT: 0, flick: 1, hp: 100, hurt: 0, lastHit: 99, punch: 0, lkey: false };
+let hitStop = 0, slowT = 0;
 let dragLook = IS_TOUCH, selLevel = clamp(store.get('sel', 0), 0, LEVELS.length - 1), subT = 0, objT = 0;
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -2054,6 +2131,7 @@ function bfsPath(sx, sz, tx, tz) {
 function resetPlayer() {
   P.x = L.start.x; P.z = L.start.z; P.stamina = 100; P.tired = false; P.battery = 100; P.flashOn = true; P.keys = 0; P.bob = 0; P.stepT = 0;
   P.noise = 1.5; P.crouchT = 0; P.danger = 0; P.scare = 0; P.shake = 0; P.hbT = 0; P.tensT = 0;
+  P.hp = 100; P.hurt = 0; P.lastHit = 99; P.punch = 0; P.lkey = false; WP.has = false; WP.t = -1; WP.cool = 0; WP.draw = 0; hitStop = 0; slowT = 0;
   // menghadap lorong terpanjang
   let best = 0, by = 0;
   const [sx, sz] = L.info.P;
@@ -2119,6 +2197,249 @@ function updateFlashlight(dt, t, threat) {
 // =====================================================================
 //  INTERAKSI
 // =====================================================================
+// =====================================================================
+//  TEMPUR BAB 1: KERIS PUSAKA, KUNCI, LEMARI, SERANGAN HANTU
+// =====================================================================
+const WP = { has: false, t: -1, cool: 0, draw: 0, hit: false, vm: null, trail: null, glow: null };
+const ez = k => k * k * (3 - 2 * k);
+const POSE_IDLE = [-0.2, -0.2, -0.5, 0.8, -0.15, 0.9], POSE_WIND = [-0.3, -0.05, -0.4, 1.2, 0.4, 1.4], POSE_STRIKE = [0.05, -0.25, -0.55, 0.2, -0.8, 0.3];
+const mixPose = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+function kerisMat(mt) { // tanpa peta lingkungan, logam penuh tampak hitam; turunkan dan beri sedikit cahaya sendiri
+  mt.metalness = 0.3; mt.roughness = 0.9;
+  if (mt.emissiveMap) { mt.emissive.setHex(0xffffff); mt.emissiveIntensity = 1.8; } else if (mt.map) { mt.emissiveMap = mt.map; mt.emissive.setHex(0xffffff); mt.emissiveIntensity = 0.9; }
+}
+function makeKerisView() {
+  if (!GLB.keris) return;
+  const vm = new THREE.Group(); vm.visible = false; vm.rotation.order = 'YXZ';
+  const SK = 0.05, m = GLB.keris.clone(true); m.scale.setScalar(SK); m.rotation.y = -Math.PI / 2; m.position.z = -4.5 * SK; vm.add(m);
+  m.traverse(o => {
+    if (!o.isMesh) return; const mt = o.material = o.material.clone();
+    mt.depthTest = false; o.renderOrder = 998; o.frustumCulled = false; o.castShadow = false;
+    kerisMat(mt);
+  });
+  const gl = addGlow(vm, 0xff2a10, 0.6, 0, 0, -0.25, 0.35); gl.material.depthTest = false; gl.renderOrder = 998;
+  const tr = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 28, 1, 0.2, 1.5), new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  tr.position.set(0, 0.0, -0.7); tr.rotation.z = 3.4; tr.renderOrder = 997; tr.visible = false;
+  camera.add(vm); camera.add(tr);
+  WP.vm = vm; WP.trail = tr; WP.glow = gl;
+}
+function updateKerisView(dt, t) {
+  const vm = WP.vm; if (!vm) return;
+  const tt = WP.t; let p;
+  if (tt < 0) p = POSE_IDLE; else if (tt < 0.14) p = mixPose(POSE_IDLE, POSE_WIND, ez(tt / 0.14)); else if (tt < 0.26) { const k = (tt - 0.14) / 0.12; p = mixPose(POSE_WIND, POSE_STRIKE, 1 - (1 - k) * (1 - k)); } else p = mixPose(POSE_STRIKE, POSE_IDLE, ez(Math.min(1, (tt - 0.26) / 0.3)));
+  const dr = 1 - ez(WP.draw), sw = Math.sin(t * 1.7) * 0.004 + (mv.f || mv.b || mv.l || mv.r ? Math.sin(P.bob * 2) * 0.006 : 0);
+  vm.position.set(p[0], p[1] + sw - dr * 0.5, p[2]); vm.rotation.set(p[3] + dr * 0.8, p[4], p[5]);
+  const near = L.stalker && !L.stalker.dead ? clamp((14 - Math.hypot(L.stalker.x - P.x, L.stalker.z - P.z)) / 12, 0, 1) : 0;
+  WP.glow.material.opacity = 0.3 + near * 0.35 + Math.sin(t * (3 + near * 9)) * 0.12 * (0.4 + near);
+  const to = tt >= 0.14 && tt < 0.32 ? Math.sin((tt - 0.14) / 0.18 * Math.PI) * 0.5 : 0;
+  WP.trail.visible = to > 0.01; WP.trail.material.opacity = to; WP.trail.rotation.z = 3.4 + (tt - 0.14) * 4;
+}
+function setObjective(txt) { $('hud-obj').textContent = txt; $('hud-obj').style.opacity = '1'; objT = 8; }
+
+// ---- percikan api
+function setupCombatFX(scene) {
+  const N = 72, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3).fill(-100);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff8a3c, size: 0.09, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pts.frustumCulled = false; scene.add(pts);
+  L.sp = { N, pos, vel: new Float32Array(N * 3), life: new Float32Array(N), i: 0, pts, alive: 0 };
+}
+function spawnSparks(x, y, z, n, spd = 3.2) {
+  const S = L.sp; if (!S) return;
+  for (let k = 0; k < n; k++) {
+    const i = S.i = (S.i + 1) % S.N, j = i * 3, a = Math.random() * 6.283, e = Math.random() * 1.2 - 0.2, v = spd * (0.4 + Math.random() * 0.8);
+    S.pos[j] = x; S.pos[j + 1] = y; S.pos[j + 2] = z; S.vel[j] = Math.cos(a) * Math.cos(e) * v; S.vel[j + 1] = Math.sin(e) * v + 1.2; S.vel[j + 2] = Math.sin(a) * Math.cos(e) * v; S.life[i] = 0.35 + Math.random() * 0.5;
+  }
+  S.alive = 1;
+}
+function updateSparks(dt) {
+  const S = L.sp; if (!S || !S.alive) return; let any = 0;
+  for (let i = 0; i < S.N; i++) {
+    if (S.life[i] <= 0) continue; const j = i * 3; S.life[i] -= dt;
+    if (S.life[i] <= 0) { S.pos[j + 1] = -100; continue; }
+    any = 1; S.vel[j + 1] -= 9 * dt; S.pos[j] += S.vel[j] * dt; S.pos[j + 1] += S.vel[j + 1] * dt; S.pos[j + 2] += S.vel[j + 2] * dt;
+    if (S.pos[j + 1] < 0.02) { S.pos[j + 1] = 0.02; S.vel[j + 1] *= -0.3; S.vel[j] *= 0.6; S.vel[j + 2] *= 0.6; }
+  }
+  S.pts.geometry.attributes.position.needsUpdate = true; S.alive = any;
+}
+
+// ---- kunci di Old Bed
+function buildBedKey(g) {
+  g.updateMatrixWorld(true);
+  const w = g.localToWorld(new THREE.Vector3(0.45, 0.7, 0.12));
+  const kg = new THREE.Group(); kg.position.copy(w); kg.rotation.y = 0.6; L.scene.add(kg);
+  const br = new THREE.MeshStandardMaterial({ color: 0xd8a93a, metalness: 0.85, roughness: 0.3, emissive: 0x5a3a08, emissiveIntensity: 0.9 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.011, 8, 16), br); ring.rotation.x = Math.PI / 2; ring.position.x = -0.09;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.2, 8), br); shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.05;
+  const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.04), br); t1.position.set(0.13, 0, 0.02);
+  const t2 = t1.clone(); t2.position.x = 0.1;
+  kg.add(ring, shaft, t1, t2);
+  const glow = addGlow(kg, 0xffc860, 0.55, 0, 0.06, 0, 0.5);
+  L.lkey = { g: kg, x: w.x, z: w.z, y: w.y, taken: false, glow };
+}
+
+// ---- lemari berantai
+function buildCupboardLock(g, x, zz, cup) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: 0.9, roughness: 0.45, emissive: 0x140808 });
+  const lg = new THREE.TorusGeometry(0.034, 0.0105, 5, 8), NL = 26, chain = new THREE.InstancedMesh(lg, mat, NL), dm = new THREE.Object3D(), links = [];
+  let n = 0;
+  [1, -1].forEach(sg => { for (let i = 0; i < 13; i++) { const k = (i + 0.5) / 13 - 0.5; links.push({ p: [0.315, 0.385 + k * 0.72, k * 1.16 * sg], odd: i % 2, v: [0, 0, 0], r: [0, 0, 0], sp: [0, 0, 0] }); n++; } });
+  chain.frustumCulled = false; g.add(chain);
+  const setL = (l, i) => { dm.position.set(l.p[0], l.p[1], l.p[2]); dm.rotation.set(l.odd ? Math.PI / 2 + l.r[0] : l.r[0], l.odd ? l.r[1] : Math.PI / 2 + l.r[1], l.r[2]); dm.updateMatrix(); chain.setMatrixAt(i, dm.matrix); };
+  links.forEach(setL); chain.instanceMatrix.needsUpdate = true;
+  const brass = new THREE.MeshStandardMaterial({ color: 0xa8782a, metalness: 0.9, roughness: 0.35, emissive: 0x2a1604 });
+  const lock = new THREE.Group(); lock.position.set(0.345, 0.365, 0); g.add(lock);
+  lock.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.11), brass));
+  const sh = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.01, 6, 10, Math.PI), mat); sh.rotation.y = Math.PI / 2; sh.position.y = 0.065; lock.add(sh);
+  const glow = addGlow(g, 0xff2a18, 0.5, 0.4, 0.385, 0, 0.55);
+  const fx = x, fz = zz - cup * (0.29 + 0.55);
+  L.cup = { g, chain, links, setL, lock, glow, opened: false, kerisTaken: false, ft: -1, kt: 0, fx, fz, cup };
+  // keris yang tergeletak di lemari (muncul setelah gembok terbuka)
+  if (GLB.keris) {
+    const kg = new THREE.Group(); kg.position.set(0, 0.935, 0); kg.rotation.y = Math.PI / 2; kg.visible = false; kg.scale.setScalar(0.001); g.add(kg);
+    const km = GLB.keris.clone(true); km.scale.setScalar(0.04); km.rotation.x = Math.PI / 2; kg.add(km);
+    km.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); kerisMat(o.material); o.castShadow = false; } });
+    const kgl = addGlow(g, 0xff2a10, 0.9, 0, 1.05, 0, 0.0);
+    L.cup.kg = kg; L.cup.kglow = kgl;
+  }
+}
+function updateCombatFX(dt, t) {
+  updateSparks(dt);
+  const k = L.lkey; if (k && !k.taken) { k.g.rotation.y += dt * 0.8; k.glow.material.opacity = 0.4 + Math.sin(t * 3) * 0.15; }
+  const c = L.cup; if (!c) return;
+  if (!c.opened) c.glow.material.opacity = 0.45 + Math.sin(t * 3.2) * 0.2;
+  else {
+    if (c.ft >= 0) {
+      c.ft += dt; const f = c.ft;
+      if (f < 2.4) {
+        c.links.forEach((l, i) => { l.v[1] -= 9 * dt; l.p[0] += l.v[0] * dt; l.p[1] += l.v[1] * dt; l.p[2] += l.v[2] * dt; if (l.p[1] < 0.03) { l.p[1] = 0.03; l.v[0] *= 0.3; l.v[1] = 0; l.v[2] *= 0.3; l.sp = [0, 0, 0]; } l.r[0] += l.sp[0] * dt; l.r[1] += l.sp[1] * dt; l.r[2] += l.sp[2] * dt; c.setL(l, i); });
+        c.chain.instanceMatrix.needsUpdate = true;
+        c.lock.position.x += c.lv[0] * dt; c.lock.position.y = Math.max(0.07, c.lock.position.y + (c.lv[1] -= 9 * dt) * dt); c.lock.rotation.z += dt * 3;
+      } else { c.chain.visible = false; c.lock.visible = false; c.ft = -1; }
+    }
+    if (c.kg) {
+      if (!c.kerisTaken) {
+        c.kt = Math.min(1, c.kt + dt * 1.2); const s = ez(c.kt); c.kg.visible = true; c.kg.scale.setScalar(Math.max(0.001, s)); c.kg.position.y = 0.935 + Math.sin(t * 1.8) * 0.012;
+        c.kglow.material.opacity = (0.25 + Math.sin(t * 3) * 0.12) * s;
+      } else { c.kg.visible = false; c.kglow.material.opacity = 0; }
+    }
+  }
+}
+
+// ---- tempur pemain
+function playerAttack() {
+  if (state !== 'play' || !WP.has || WP.t >= 0 || WP.cool > 0 || !L.def.combat) return;
+  WP.t = 0; WP.hit = false; WP.cool = 0.62; P.stamina = Math.max(0, P.stamina - 6); sfxSwing();
+}
+function kerisHit() {
+  const s = L.stalker; if (!s || s.dead) return;
+  const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
+  camera.getWorldDirection(fwd); const fl = Math.hypot(fwd.x, fwd.z) || 1, dot = (dx * fwd.x + dz * fwd.z) / (d * fl);
+  if (d > 2.7 || dot < 0.45 || !hasLOS(P.x, P.z, s.x, s.z)) return;
+  let dmg = 24, crit = false;
+  if (s.atk === 'windup' || s.state !== 'chase') { dmg *= 1.7; crit = true; } else if (s.stun > 0 || s.atk === 'recover') dmg *= 1.25;
+  damageGhost(Math.round(dmg), crit);
+}
+function damageGhost(amount, crit) {
+  const s = L.stalker, o = s.obj, dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
+  s.hp = Math.max(0, s.hp - amount); o.hitFlash = 1;
+  const kb = crit ? 6.5 : 3.8; s.kx = dx / d * kb; s.kz = dz / d * kb;
+  if (s.atk === 'windup') { s.atk = null; s.stun = 0.95; s.atkCD = 0.7; } else if (s.atk !== 'strike') s.stun = Math.max(s.stun, crit ? 0.6 : 0.28);
+  if (s.state !== 'chase') { s.state = 'chase'; s.chaseT = 6; s.grace = 0; s.path = []; }
+  sfxKerisHit(crit); sfxGhostHurt(s.x, s.z); spawnSparks(s.x - dx / d * 0.5, 1.45, s.z - dz / d * 0.5, crit ? 32 : 16, crit ? 5 : 3.4);
+  hitStop = crit ? 0.11 : 0.07; P.shake = Math.max(P.shake, crit ? 0.9 : 0.5); if (crit) { P.punch = 1; flashScreen(0.16, 70); }
+  if (!s.enraged && s.hp < s.hpMax * 0.4) { s.enraged = true; sfxGhostRoar('prajurit', s.x, s.z); say('Matanya menyala. Ia murka.', 3.5); L.flickT = 0.7; }
+  if (s.hp <= 0) ghostDie();
+}
+function ghostDie() {
+  const s = L.stalker; s.dead = true; s.dying = 1.8; s.respawnT = 26; s.atk = null; s.stun = 0; s.state = 'patrol'; s.path = [];
+  hitStop = 0.14; slowT = 0.9; sfxGhostDie(s.x, s.z); P.shake = 1.0; flashScreen(0.35, 200);
+  say('Prajurit itu hancur menjadi abu. Tapi ia pasti kembali.', 5);
+}
+function ghostRespawn() {
+  const s = L.stalker, o = s.obj;
+  const far = L.info.floors.filter(([cx, cz]) => Math.hypot(cellX(cx) - P.x, cellZ(cz) - P.z) > 16 && aiPassable(cx, cz)), c = far.length ? pick(far) : pick(L.info.floors);
+  s.x = cellX(c[0]); s.z = cellZ(c[1]); s.dead = false; s.dying = 0; s.hp = Math.round(s.hpMax * 0.75); s.enraged = true; s.stun = 0; s.atk = null; s.atkCD = 1; s.kx = s.kz = 0;
+  s.state = 'chase'; s.chaseT = 8; s.path = []; s.pathT = 0; s.grace = 0; s.lastX = P.x; s.lastZ = P.z;
+  o.group.position.set(s.x, 0, s.z); o.setFade(1); o.hitFlash = 0;
+  sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); say('Ia bangkit lagi, lebih marah.', 4); P.shake = Math.max(P.shake, 0.6); L.flickT = 1;
+}
+function ghostRage() {
+  const s = L.stalker; if (!s) return; s.enraged = true; if (s.dead) s.respawnT = Math.min(s.respawnT, 1.5);
+  s.state = 'chase'; s.chaseT = 10; s.grace = 0; L.flickT = 1.5; sfxGhostRoar('prajurit', s.x, s.z);
+}
+function hurtPlayer(dmg) {
+  if (state !== 'play') return;
+  P.hp = Math.max(0, P.hp - dmg); P.hurt = 1; P.lastHit = 0; P.shake = Math.max(P.shake, 1.1); hitStop = 0.06; sfxPlayerHurt();
+  const s = L.stalker, dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz) || 1, nx = P.x + dx / d * 0.7, nz = P.z + dz / d * 0.7;
+  if (!blockedAt(nx, P.z)) P.x = nx; if (!blockedAt(P.x, nz)) P.z = nz;
+  if (P.hp <= 0) startCatch(); else if (!L.hurtOnce) { L.hurtOnce = true; say('Mundur saat ia mengangkat tangan, lalu tebas.', 4); }
+}
+function ghostVisual(dt, t, moving) {
+  const s = L.stalker, o = s.obj; o.group.rotation.y = s.yaw; o.group.rotation.z = 0; o.group.position.set(s.x, 0, s.z);
+  o.aggro = lerp(o.aggro || 0, 1, 1 - Math.exp(-dt * 6));
+  if (o.light) o.light.intensity = (s.atk === 'windup' || s.atk === 'strike' ? 4 : 2.6) * (0.65 + 0.35 * Math.random());
+  o.update(t, dt, moving); if (o.glow) o.glow.material.opacity = 0.9;
+  P.danger = lerp(P.danger, 1, 1 - Math.exp(-dt * 3)); L.threat = 1; P.shake = Math.max(P.shake, 0.12);
+  P.hbT -= dt; if (P.hbT <= 0) { heartbeat(P.danger); P.hbT = 0.45; }
+  P.tensT -= dt; if (P.tensT <= 0) { setTension(1); duckMusic(0); P.tensT = 0.25; }
+}
+function combatGhost(dt, t, d, los) {
+  const s = L.stalker, o = s.obj, dx = P.x - s.x, dz = P.z - s.z;
+  const faceP = k => { s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * k)); };
+  if (s.dead) {
+    s.kx = s.kz = 0;
+    if (s.dying > 0) {
+      s.dying = Math.max(0, s.dying - dt); const f = s.dying / 1.8; o.setFade(f); o.group.visible = true; o.atk = 'stun'; o.aggro = 1;
+      o.group.position.set(s.x + (Math.random() - 0.5) * 0.06 * f, -(1 - f) * 0.35, s.z + (Math.random() - 0.5) * 0.06 * f); o.group.rotation.y = s.yaw; o.update(t, dt, false);
+      if (o.light) o.light.intensity = 4 * f; if (Math.random() < dt * 40 * f) spawnSparks(s.x, 0.4 + Math.random() * 1.8, s.z, 2, 1.6);
+    } else { o.group.visible = true; o.group.position.set(s.x, -50, s.z); if (o.light) o.light.intensity = 0; }
+    s.respawnT -= dt; if (s.respawnT <= 0) ghostRespawn();
+    L.threat = 0; P.danger = lerp(P.danger, 0, 1 - Math.exp(-dt * 2)); return 'skip';
+  }
+  s.atkCD -= dt; if (s.stun > 0) s.stun -= dt;
+  if (s.kx || s.kz) {
+    const nx = s.x + s.kx * dt, nz = s.z + s.kz * dt; if (!blockedAt(nx, s.z, 0.4)) s.x = nx; if (!blockedAt(s.x, nz, 0.4)) s.z = nz;
+    const dc = Math.exp(-dt * 7); s.kx *= dc; s.kz *= dc; if (Math.abs(s.kx) + Math.abs(s.kz) < 0.05) s.kx = s.kz = 0;
+  }
+  if (s.stun > 0) { o.atk = 'stun'; faceP(6); ghostVisual(dt, t, false); return 'skip'; }
+  if (s.atk) {
+    s.atkT += dt; o.atk = s.atk; o.atkK = Math.min(1, s.atkT / s.atkDur); faceP(s.atk === 'windup' ? 12 : 3);
+    if (s.atk === 'windup') { if (s.atkT >= s.atkDur) { s.atk = 'strike'; s.atkT = 0; s.atkDur = 0.22; s.struck = false; sfxGhostSwing(s.x, s.z); } }
+    else if (s.atk === 'strike') {
+      const step = Math.min(3.2 * dt, Math.max(0, d - 1.3)); if (step > 0) { const nx = s.x + dx / d * step, nz = s.z + dz / d * step; if (!blockedAt(nx, s.z, 0.4)) s.x = nx; if (!blockedAt(s.x, nz, 0.4)) s.z = nz; }
+      if (!s.struck && s.atkT >= 0.07) { s.struck = true; const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), dot = (dx * fx + dz * fz) / (d || 1); if (d < 2.6 && dot > 0.3 && los) hurtPlayer(s.enraged ? 32 : 26); }
+      if (s.atkT >= s.atkDur) { s.atk = 'recover'; s.atkT = 0; s.atkDur = 0.55; s.atkCD = 0.95; }
+    } else if (s.atkT >= s.atkDur) s.atk = null;
+    ghostVisual(dt, t, false); return 'skip';
+  }
+  o.atk = null;
+  if (s.grace <= 0 && s.atkCD <= 0 && d < 2.35 && los) {
+    s.atk = 'windup'; s.atkT = 0; s.atkDur = s.enraged ? 0.46 : 0.62;
+    if (s.state !== 'chase') { s.state = 'chase'; onChaseStart(); } s.chaseT = 5.5; s.lastX = P.x; s.lastZ = P.z; sfxGhostWindup(s.x, s.z);
+    ghostVisual(dt, t, false); return 'skip';
+  }
+  return null;
+}
+function updateCombat(dt, t) {
+  const def = L.def; if (!def.combat) return; const s = L.stalker;
+  P.lastHit += dt; if (P.lastHit > 8 && P.hp < 100) P.hp = Math.min(100, P.hp + 1.6 * dt);
+  P.hurt = Math.max(0, P.hurt - dt * 1.6); P.punch = Math.max(0, P.punch - dt * 4);
+  WP.cool -= dt; if (WP.has) WP.draw = Math.min(1, WP.draw + dt * 2.2);
+  if (WP.t >= 0) { WP.t += dt; if (!WP.hit && WP.t >= 0.22) { WP.hit = true; kerisHit(); } if (WP.t >= 0.56) WP.t = -1; }
+  if (!WP.has && s.grace < 5) s.grace = 5;
+  if (L.senseT > 0) {
+    L.senseT -= dt;
+    if (L.senseT <= 0 && !s.dead) { s.grace = 0; s.state = 'chase'; s.chaseT = 9; s.path = []; s.lastX = P.x; s.lastZ = P.z; sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); L.flickT = 1.4; P.shake = Math.max(P.shake, 0.7); say('Ia merasakan keris itu. Bersiaplah.', 4.5); }
+  }
+  updateKerisView(dt, t);
+  const d = Math.hypot(s.x - P.x, s.z - P.z), show = !s.dead && s.grace <= 0 && (s.state === 'chase' || d < 10);
+  const hb = $('hud-boss'); if (hudCache.boss !== show) { hudCache.boss = show; hb.classList.toggle('show', show); }
+  const bf = Math.round(s.hp / s.hpMax * 100); if (hudCache.bf !== bf) { hudCache.bf = bf; $('boss-fill').style.transform = `scaleX(${bf / 100})`; }
+  if (hudCache.rage !== s.enraged) { hudCache.rage = s.enraged; hb.classList.toggle('rage', s.enraged); }
+  $('wcd').style.transform = `scaleX(${clamp(WP.cool / 0.62, 0, 1).toFixed(2)})`;
+}
+
 function findInteract() {
   camera.getWorldDirection(fwd);
   const fl = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / fl, fz = fwd.z / fl;
@@ -2132,6 +2453,8 @@ function findInteract() {
   L.pickups.forEach(p => { if (!p.taken) test(p, p.x, p.z, 2.1, 'battery'); });
   L.notes.forEach(n => test(n, n.x, n.z, 2.1, 'note'));
   L.doors.forEach(d => test(d, d.x, d.z, 2.7, 'door'));
+  if (L.lkey && !L.lkey.taken) test(L.lkey, L.lkey.x, L.lkey.z, 2.3, 'lkey');
+  if (L.cup) { if (!L.cup.opened) test(L.cup, L.cup.fx, L.cup.fz, 2.3, 'cup'); else if (!L.cup.kerisTaken && L.cup.kt > 0.5) test(L.cup, L.cup.fx, L.cup.fz, 2.3, 'keris'); }
   test(L.exit, L.exit.wx, L.exit.wz, 3.6, 'exit');
   return best;
 }
@@ -2140,6 +2463,9 @@ function promptText(it) {
   switch (it.kind) {
     case 'key': return 'Ambil ' + def.keyName.toLowerCase();
     case 'battery': return 'Ambil baterai';
+    case 'lkey': return 'Ambil kunci kuningan';
+    case 'cup': return P.lkey ? 'Buka gembok lemari' : 'Lemari terkunci';
+    case 'keris': return 'Ambil Keris Pusaka';
     case 'note': return 'Baca catatan';
     case 'door': return it.obj.open ? 'Tutup pintu' : 'Buka pintu';
     case 'exit': return P.keys >= 3 ? (L.theme === 'makam' ? 'Buka gerbang' : 'Buka pintu keluar') : `Terkunci. Kurang ${3 - P.keys} ${def.keyPlural}`;
@@ -2154,8 +2480,22 @@ function useInteract() {
       L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3;
       say(`Ketiga ${def.keyPlural} terkumpul. Kembali ke ${L.theme === 'makam' ? 'gerbang' : 'pintu keluar'}.`, 5.5);
     } else say(`${def.keyName} ditemukan (${P.keys}/3). Udara di sekitarmu mendadak dingin.`, 4.5);
+    if (def.combat && P.keys >= 3) ghostRage();
     L.timers.push(setTimeout(() => { if (state === 'play') { L.flickT = rand(1.2, 2); const md = P.keys === 2 ? 'behind' : P.keys >= 3 ? 'close' : 'front'; if (!trySpawnApparition(md)) forceApparition(); } }, 1600));
     L.evT = Math.min(L.evT, 9);
+  } else if (it.kind === 'lkey') {
+    L.lkey.taken = true; L.lkey.g.visible = false; P.lkey = true; sfxKey(); say('Kunci kuningan. Gemboknya pasti ada di lemari lorong.', 5); setObjective('Buka gembok lemari di lorong tengah.');
+  } else if (it.kind === 'cup') {
+    const c = L.cup;
+    if (!P.lkey) { sfxLocked(); say('Lemari dirantai dan digembok. Kuncinya ada di kamar tidur, dekat bantal.', 4.5); return; }
+    c.opened = true; c.ft = 0; c.lv = [0.8, 1.2, 0]; sfxChainBreak(); P.shake = Math.max(P.shake, 0.35);
+    c.links.forEach(l => { l.v = [0.6 + Math.random() * 1.4, Math.random() * 1.6, (Math.random() - 0.5) * 2]; l.sp = [(Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8]; });
+    c.glow.material.opacity = 0; say('Rantai terlepas. Sesuatu bersinar merah di dalam lemari.', 4.5);
+    if (c.kg) L.sources.push({ x: c.fx, y: 1.0, z: c.fz, col: 0xff2a18, base: 2.6, dist: 6, kind: 'candle', glow: c.kglow, ph: 1 });
+  } else if (it.kind === 'keris') {
+    const c = L.cup; c.kerisTaken = true; WP.has = true; WP.draw = 0; sfxKerisDraw(); flashScreen(0.3, 140); P.shake = Math.max(P.shake, 0.4);
+    document.body.classList.add('armed'); L.sources = L.sources.filter(x => x.glow !== c.kglow); L.want = null; L.senseT = 2.2;
+    say('Keris Pusaka. Klik atau Spasi untuk menebas. Tebas saat ia selesai menyerang.', 6); setObjective('Kumpulkan 3 segel kuning, lalu keluar lewat pintu depan.');
   } else if (it.kind === 'battery') {
     const p = it.obj; p.taken = true; p.g.visible = false; P.battery = Math.min(100, P.battery + 45); sfxBattery(); say('Baterai senter terisi.', 2.5);
   } else if (it.kind === 'note') {
@@ -2188,6 +2528,7 @@ function updateStalker(dt, t) {
   if (s.grace > 0) s.grace -= dt;
   const dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz);
   const los = hasLOS(s.x, s.z, P.x, P.z);
+  if (def.combat && combatGhost(dt, t, d, los) === 'skip') return d;
   const sightR = (P.flashOn && P.battery > 0 ? 15 : 7) * (1 - 0.45 * P.crouchT);
   const sensed = (los && d < sightR) || d < P.noise * (los ? 1 : 0.65);
   if (sensed && s.grace <= 0) {
@@ -2199,7 +2540,7 @@ function updateStalker(dt, t) {
     if (s.chaseT <= 0) { s.state = 'search'; s.searchT = 7; s.goal = null; s.path = []; }
   }
   let speed = def.patrolSpeed;
-  if (s.state === 'chase') speed = def.chaseSpeed + 0.12 * P.keys;
+  if (s.state === 'chase') speed = (def.chaseSpeed + 0.12 * P.keys) * (s.enraged ? 1.22 : 1);
   else if (s.state === 'search') speed = 1.9;
 
   // tentukan tujuan
@@ -2215,7 +2556,9 @@ function updateStalker(dt, t) {
       s.idle = s.state === 'patrol' ? rand(0.4, 2.4) : rand(0.3, 1);
     }
   }
+  if (def.combat && s.state === 'chase') s.idle = 0;
   if (s.idle > 0) { s.idle -= dt; speed = 0; }
+  if (def.combat && s.state === 'chase' && d < 1.7) speed = 0;
 
   // gerak
   let mx = 0, mz = 0, moving = false, tx = null, tz = null;
@@ -2276,7 +2619,7 @@ function updateStalker(dt, t) {
   P.hbT -= dt;
   if (P.danger > 0.22 && P.hbT <= 0) { heartbeat(P.danger); P.hbT = Math.max(0.42, 1.2 - P.danger * 0.75); }
   P.tensT -= dt; if (P.tensT <= 0) { setTension(P.danger); duckMusic(s.state === 'chase' ? 0 : clamp((15 - d) / 9, 0, 1) * 0.9); P.tensT = 0.25; }
-  if (d < 1.12 && s.grace <= 0 && state === 'play') startCatch();
+  if (d < 1.12 && s.grace <= 0 && state === 'play' && !def.combat) startCatch();
   return d;
 }
 function onChaseStart() {
@@ -2463,7 +2806,7 @@ function srcFlicker(s, t) {
   return 0.92 + Math.sin(t * 2.3 + s.ph) * 0.06;
 }
 function updateVisuals(dt, t) {
-  updateDolls(dt);
+  updateDolls(dt); updateCombatFX(dt, t);
   // kedip global
   let gf = 1;
   if (L.flickT > 0) { L.flickT -= dt; gf = (Math.floor(t * 17) % 3 === 0) ? 0.04 : (Math.floor(t * 11) % 4 === 0 ? 0.5 : 1); if (L.flickT <= 0) gf = 1; }
@@ -2543,6 +2886,7 @@ function updateHUD(force) {
   const b = Math.round(P.battery), st = Math.round(P.stamina);
   if (hudCache.b !== b) { hudCache.b = b; $('bat-fill').style.transform = `scaleX(${b / 100})`; setTxt('bat-txt', b + '%'); }
   if (hudCache.st !== st) { hudCache.st = st; $('sta-fill').style.transform = `scaleX(${st / 100})`; setTxt('sta-txt', st + '%'); }
+  if (L.def.combat) { const h = Math.ceil(P.hp); if (hudCache.hp !== h) { hudCache.hp = h; $('hp-fill').style.transform = `scaleX(${h / 100})`; $('hp-fill').classList.toggle('low', h < 30); setTxt('hp-txt', String(h)); } }
   const n = P.noise, lv = n < 2.2 ? 1 : n < 5 ? 2 : n < 9 ? 3 : 4;
   if (hudCache.lv !== lv) {
     hudCache.lv = lv; const segs = $('noise-segs').children;
@@ -2560,7 +2904,7 @@ async function startLevel(idx) {
   setState('loading'); showScreen('loading'); $('hud').classList.add('hidden'); stopBGM();
   await sleep(80);
   buildLevel(idx); resetPlayer();
-  const def = L.def;
+  const def = L.def; document.body.classList.toggle('combat', !!def.combat); document.body.classList.remove('armed'); hudCache.hp = -1; hudCache.boss = null;
   startBGM(def.theme);
   $('intro-bab').textContent = def.bab; $('intro-title').textContent = def.name; $('intro-place').textContent = def.intro;
   showScreen('intro'); $('intro').style.opacity = '1'; setState('intro');
@@ -2637,6 +2981,7 @@ addEventListener('keydown', e => {
     case 'ShiftLeft': case 'ShiftRight': mv.sprint = down; break;
     case 'KeyC': mv.crouch = down; break;
     case 'KeyF': if (!e.repeat) toggleFlash(); break;
+    case 'Space': if (state === 'play') { e.preventDefault(); if (!e.repeat) playerAttack(); } break;
     case 'KeyE': if (e.repeat) break; if (state === 'play') useInteract(); else if (state === 'note') closeNote(); break;
     case 'KeyM': if (!e.repeat && AU.ctx) { const m = toggleMute(); if (state === 'play') say(m ? 'Suara dimatikan' : 'Suara dinyalakan', 1.8); } break;
     case 'Escape': if (dragLook) { if (state === 'play') doPause(); else if (state === 'paused') doResume(); } break;
@@ -2649,6 +2994,7 @@ addEventListener('keyup', e => {
     case 'ShiftLeft': case 'ShiftRight': mv.sprint = false; break; case 'KeyC': mv.crouch = false; break;
   }
 });
+addEventListener('mousedown', e => { if (e.button === 0 && state === 'play' && controls.isLocked) playerAttack(); });
 addEventListener('blur', () => { if (state === 'play') doPause(); });
 
 $('btn-start').onclick = () => { ensureFS(); startLevel(selLevel); };
@@ -2749,6 +3095,7 @@ function lookBy(dx, dy, k) {
     b.addEventListener('touchend', end, { passive: false }); b.addEventListener('touchcancel', end, { passive: false });
   };
   bindBtn('tb-act', () => useInteract());
+  bindBtn('tb-atk', () => playerAttack());
   bindBtn('tb-flash', () => toggleFlash());
   bindBtn('tb-run', b => { mv.sprint = true; b.classList.add('on'); }, b => { mv.sprint = false; b.classList.remove('on'); });
   bindBtn('tb-crouch', b => { mv.crouch = !mv.crouch; b.classList.toggle('on', mv.crouch); });
@@ -2768,7 +3115,8 @@ let fpsAcc = 0, fpsN = 0;
 function tick() {
   requestAnimationFrame(tick);
   if (!L) return;
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  let dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime, rdt = dt;
+  if (hitStop > 0) { hitStop -= rdt; dt = rdt * 0.05; } else if (slowT > 0) { slowT -= rdt; dt = rdt * 0.3; }
   if (state === 'menu') {
     camera.position.set(menuCam.x, 1.55 + Math.sin(t * 0.3) * 0.02, menuCam.z);
     camera.rotation.set(-0.03 + Math.sin(t * 0.21) * 0.012, menuCam.yaw + Math.sin(t * 0.11) * 0.28, 0);
@@ -2780,6 +3128,7 @@ function tick() {
   } else if (state === 'play') {
     updatePlayer(dt, t); updateVisuals(dt, t);
     const d = updateStalker(dt, t);
+    updateCombat(dt, t);
     updateFlashlight(dt, t, L.threat || 0);
     updateApparition(dt, t);
     L.evT -= dt; if (L.evT <= 0 && !L.app.active) { fireEvent(); L.evT = rand(8, 16) - P.keys * 1.5; }
@@ -2805,7 +3154,9 @@ function tick() {
 
   if (state !== 'caught' && P.scare > 0) P.scare = Math.max(0, P.scare - dt * 2);
   const dang = state === 'play' ? P.danger : 0;
-  { const tf = 72 - dang * 7 - P.scare * 6; if (Math.abs(camera.fov - tf) > 0.04) { camera.fov = lerp(camera.fov, tf, 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); } }
+  { const tf = 72 - dang * 7 - P.scare * 6 - P.punch * 5; if (Math.abs(camera.fov - tf) > 0.04) { camera.fov = lerp(camera.fov, tf, 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); } }
+  if (WP.vm) WP.vm.visible = WP.has && state === 'play';
+  { const hv = L.def.combat ? clamp(P.hurt * 0.95 + (state === 'play' && P.hp < 30 ? (0.3 + 0.15 * Math.sin(t * 7)) * (1 - P.hp / 30) : 0), 0, 1).toFixed(2) : '0'; if (hudCache.hv !== hv) { hudCache.hv = hv; $('hurt').style.opacity = hv; } }
   $('blood').style.opacity = QUAL.composer ? '0' : String(clamp(dang * 0.7 + P.scare * 0.8, 0, 1));
   if (QUAL.composer) {
     const u = QUAL.grade.uniforms; u.time.value = t; u.danger.value = dang; u.scare.value = P.scare;
@@ -2821,9 +3172,10 @@ function tick() {
   buildMenu(); showScreen('loading');
   try { await Promise.race([document.fonts.load('bold 20px "Special Elite"'), sleep(1800)]); } catch (e) { /* font opsional */ }
   await loadModels();
+  makeKerisView();
   buildLevel(0); enterMenuScene();
   setState('menu'); showScreen('menu');
-  window.__game = { get state() { return state; }, get L() { return L; }, P, startLevel, camera, mv, QUAL, AU, forceApparition, startCatch, startWin, LEVELS, solidCell, bfsPath, aiPassable, blockedAt };
+  window.__game = { get state() { return state; }, get L() { return L; }, P, startLevel, camera, mv, QUAL, AU, forceApparition, startCatch, startWin, LEVELS, solidCell, bfsPath, aiPassable, blockedAt, WP, useInteract, playerAttack, damageGhost, POSES: { i: POSE_IDLE, w: POSE_WIND, s: POSE_STRIKE } };
   tick();
 })();
 
