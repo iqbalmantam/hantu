@@ -1087,7 +1087,7 @@ const LEVELS = [
     intro: 'Rumah sakit itu ditutup setelah satu malam yang tidak pernah dijelaskan. Pintu keluar terkunci dari dalam.',
     objective: 'Kumpulkan 3 kartu akses untuk membuka pintu keluar.',
     keyName: 'Kartu', keyKind: 'card', keyPlural: 'kartu akses', unit: 'Kartu',
-    stalker: 'pocong', apparitions: ['kunti', 'perawat'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
+    stalker: 'perawat', apparitions: ['kunti', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
     fog: [0x040a0b, 0.115], hemi: [0x3e5c55, 0x141b19, 0.7], surface: 'ubin',
     start: 'Bau obat dan lumut. Di suatu tempat, lampu neon berdengung sendirian.',
     caught: 'Bunyi lompatan berhenti tepat di belakangmu. Kain kafan itu sudah menyentuh pundakmu.',
@@ -2724,8 +2724,8 @@ function updateStalker(dt, t) {
 
   // suara pengejar
   if (AU.ctx && audioOK()) {
-    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit') && moving) { s.stepT -= dt; if (s.stepT <= 0) { stepSound(L.def.surface, def.stalker === 'prajurit' ? 2.1 : 1.5, makePanner(s.x, 0.1, s.z, 0.25)); s.stepT = s.state === 'chase' ? 0.36 : 0.62; } }
-    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit') && d < 11) { s.breathT -= dt; if (s.breathT <= 0) { N({ dur: 1.1, type: 'bandpass', freq: 420, freqEnd: 260, q: 2, vol: 0.18, attack: 0.4, dest: makePanner(s.x, 1.9, s.z, 0.2) }); s.breathT = rand(2.2, 3.4); } }
+    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { s.stepT -= dt; if (s.stepT <= 0) { stepSound(L.def.surface, def.stalker === 'prajurit' ? 2.1 : 1.5, makePanner(s.x, 0.1, s.z, 0.25)); s.stepT = s.state === 'chase' ? 0.36 : 0.62; } }
+    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && d < 11) { s.breathT -= dt; if (s.breathT <= 0) { N({ dur: 1.1, type: 'bandpass', freq: 420, freqEnd: 260, q: 2, vol: 0.18, attack: 0.4, dest: makePanner(s.x, 1.9, s.z, 0.2) }); s.breathT = rand(2.2, 3.4); } }
     if (def.stalker === 'kunti') {
       s.laughT -= dt;
       if (s.laughT <= 0) { if (d > 9) sfxKuntiLaugh(makePanner(s.x, 1.9, s.z, 0.6), Math.random() < 0.6); s.laughT = rand(6, 10); }
