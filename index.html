@@ -340,7 +340,7 @@ body.need-rotate #rotate{display:flex}
       </dl>
       <p id="controls-touch">Geser di sisi kiri layar untuk berjalan. Geser di sisi kanan untuk melihat sekeliling. Tombol Ambil, Tebas (setelah keris ditemukan), Senter, Lari, dan Jongkok ada di kanan bawah.</p>
     </div>
-    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Lemari bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez (sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), CC BY 4.0. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0. Keris Pusaka: "Red Skull Keris" oleh kevinliano (sketchfab.com/3d-models/red-skull-keris-919ec2a65e08490eb0b5fdeeef7f8415), CC BY 4.0. Model hantu tambahan (perawat, makhluk buas, pocong): tiga model 3D pihak ketiga yang diunggah pemilik game; nama kreator dan lisensinya akan dilengkapi.</p>
+    <p class="credit" style="font-size:13px;opacity:.7;margin:0">Model hantu bab 1: "Demonic Warrior" oleh adhamasalah, lisensi CC BY 4.0 (sketchfab.com/3d-models/demonic-warrior-dark-fantasy-character-c6c93fc92d6e4893b8d84f0b2eefd6cd). Dikecilkan untuk game ini. Lemari bab 1: "Old low-poly Cupboard" oleh Ricardo Sanchez (sketchfab.com/3d-models/old-low-poly-cupboard-e82e50a099214f5382c34bd6762f457b), CC BY 4.0. Tempat tidur kamar bab 1: "Old Bed" oleh Memorie (sketchfab.com/3d-models/old-bed-0966660311b8474784a38eb1c22a8650), CC BY 4.0. Boneka di bawah tempat tidur: "the eerie, haunted doll" oleh DEX (sketchfab.com/3d-models/the-eerie-haunted-doll-3ad850322f164bb1b4938963211fc0d0), CC BY 4.0. Keris Pusaka: "Red Skull Keris" oleh kevinliano (sketchfab.com/3d-models/red-skull-keris-919ec2a65e08490eb0b5fdeeef7f8415), CC BY 4.0. Model hantu tambahan (perawat, makhluk buas, pocong, smily): tiga model 3D pihak ketiga yang diunggah pemilik game; nama kreator dan lisensinya akan dilengkapi.</p>
     <div class="actions">
       <button class="btn ghost" id="btn-reset">Hapus progres</button>
       <button class="btn" id="btn-settings-back">Kembali</button>
@@ -393,6 +393,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // =====================================================================
 //  UTILITAS
@@ -660,7 +661,7 @@ function sfxDogHowl(p) {
 function sfxGlitch() { N({ dur: 0.3, type: 'bandpass', freq: 1800, q: 0.7, vol: 0.18 }); T({ freq: 2400, freqEnd: 120, type: 'square', dur: 0.18, vol: 0.06 }); }
 
 function sfxGhostRoar(kind, x, z) {
-  if (!audioOK()) return; if (kind === 'perawat') kind = 'kunti';
+  if (!audioOK()) return; if (kind === 'perawat' || kind === 'smily') kind = 'kunti';
   const p = makePanner(x, 1.7, z, 0.6);
   if (kind === 'kunti') {
     T({ freq: 700, freqEnd: 2100, type: 'sawtooth', dur: 1.1, vol: 0.32, attack: 0.03, vib: [14, 60], filter: ['bandpass', 1800, 2], dest: p });
@@ -1089,7 +1090,7 @@ const LEVELS = [
     intro: 'Rumah sakit itu ditutup setelah satu malam yang tidak pernah dijelaskan. Pintu keluar terkunci dari dalam.',
     objective: 'Kumpulkan 3 kartu akses untuk membuka pintu keluar.',
     keyName: 'Kartu', keyKind: 'card', keyPlural: 'kartu akses', unit: 'Kartu',
-    stalker: 'perawat', apparitions: ['kunti', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
+    stalker: 'perawat', apparitions: ['kunti', 'smily', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
     fog: [0x040a0b, 0.115], hemi: [0x3e5c55, 0x141b19, 0.7], surface: 'ubin',
     start: 'Bau obat dan lumut. Di suatu tempat, lampu neon berdengung sendirian.',
     caught: 'Bunyi lompatan berhenti tepat di belakangmu. Kain kafan itu sudah menyentuh pundakmu.',
@@ -1132,7 +1133,7 @@ const LEVELS = [
     intro: 'Semua jalan berakhir di sini. Tiga jimat masih terkubur di bawah pohon kamboja. Ambil, lalu keluar lewat gerbang sebelum fajar.',
     objective: 'Cari 3 jimat di sudut makam, lalu buka gerbang besi.',
     keyName: 'Jimat', keyKind: 'amulet', keyPlural: 'jimat', unit: 'Jimat',
-    stalker: 'kunti', apparitions: ['pocong', 'makhluk'], chaseSpeed: 3.25, patrolSpeed: 1.6, wallH: 3.2,
+    stalker: 'kunti', apparitions: ['pocong', 'makhluk', 'smily'], chaseSpeed: 3.25, patrolSpeed: 1.6, wallH: 3.2,
     fog: [0x070b14, 0.075], hemi: [0x445c85, 0x151d14, 0.8], surface: 'tanah',
     start: 'Angin membawa wangi melati. Tidak ada bunga melati di sini.',
     caught: 'Tawa itu berhenti. Rambut panjang menutup seluruh pandanganmu.',
@@ -1268,12 +1269,12 @@ function glowSprite(color, size, y, z, op = 0.85) {
 // =====================================================================
 //  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
 // =====================================================================
-const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null, keris: null, nurse: null, creature: null, pocong: null };
+const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null, keris: null, nurse: null, creature: null, pocong: null, smily: null, smilyAnim: null };
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
-  const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null])]);
-  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr; GLB.nurse = nu; GLB.creature = cr; GLB.pocong = pc;
+  const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc, sm] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb'), ld.loadAsync('smily.glb').then(g => { g.scene.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); GLB.smilyAnim = g.animations[0] || null; return g.scene; }).catch(() => null)]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null, null])]);
+  GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr; GLB.nurse = nu; GLB.creature = cr; GLB.pocong = pc; GLB.smily = sm;
 }
 
 function buildKuntiGLB() {
@@ -1523,6 +1524,34 @@ function addRim(m, color, k) {
   m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + 'rim' + color;
   return ku;
 }
+function addGait(m, U, c) {
+  const G = c.gait, prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  const f = n => n.toFixed(3), P = a => 'position.' + a, up = P(G.up), sd = P(G.side), fw = P(G.fwd);
+  const code = `vec3 transformed = vec3( position );
+  {
+    float sgn = clamp( ${sd} / ${f(G.sideW)}, -1.0, 1.0 );
+    float legW = pow( clamp( ( ${f(G.hip)} - ${up} ) / ( ${f(G.hip - G.foot)} ), 0.0, 1.0 ), 1.3 );
+    float sw = sin( uG ), cw = cos( uG );
+    transformed.${G.fwd} += sw * sgn * ${f(G.legAmp)} * legW * uV;
+    transformed.${G.up} += max( 0.0, cw * sgn ) * ${f(G.lift)} * legW * uV;
+    float tw = smoothstep( ${f(G.hip)}, ${f(G.hip + 0.12)}, ${up} ) * sw * ${f(G.twist)} * uV;
+    transformed.${G.fwd} += ${sd} * tw; transformed.${G.side} -= ${fw} * tw;
+    float armW = smoothstep( ${f(G.armX)}, ${f(G.armX + 0.06)}, abs( ${sd} ) ) * smoothstep( ${f(G.armY0)}, ${f(G.armY0 + 0.08)}, ${up} ) * ( 1.0 - smoothstep( ${f(G.armY1 - 0.04)}, ${f(G.armY1)}, ${up} ) );
+    float armLow = clamp( ( ${f(G.armY1)} - ${up} ) / ${f(G.armY1 - G.armY0)}, 0.0, 1.0 );
+    transformed.${G.fwd} += armW * armLow * ( -sw * sign( ${sd} ) * ${f(G.armAmp)} * uV + sin( uT * 0.9 + sign( ${sd} ) * 1.7 ) * ${f(G.armIdle)} );
+    float chest = smoothstep( ${f(G.hip)}, ${f(G.hip + 0.3)}, ${up} ) * ( 1.0 - smoothstep( ${f(G.armY1)}, ${f(G.armY1 + 0.2)}, ${up} ) );
+    transformed.${G.fwd} += chest * sin( uT * 1.5 ) * ${f(G.breath)};
+    float hh = clamp( ( ${up} - ${f(G.foot)} ) / ${f(G.top - G.foot)}, 0.0, 1.0 );
+    transformed.${G.fwd} += hh * hh * uB * ${f(G.top - G.foot)};
+    transformed.${G.side} += hh * hh * sin( uT * 0.8 ) * ${f(G.sway)} + hh * hh * sin( uG * 0.5 ) * ${f(G.sway)} * 2.0 * uV;
+  }`;
+  m.onBeforeCompile = sh => {
+    if (prev) prev(sh);
+    sh.uniforms.uG = U.uG; sh.uniforms.uV = U.uV; sh.uniforms.uT = U.uT; sh.uniforms.uB = U.uB;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uG; uniform float uV; uniform float uT; uniform float uB;\nvoid main() {').replace('#include <begin_vertex>', code);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + 'gait' + c.kind;
+}
 function addAura(obj, g, o) {
   const rims = [], mist = [], NE = o.embers || 0;
   g.traverse(m => { if (m.isMesh && m.material && m.material.userData.rimK) rims.push(m.material.userData.rimK); });
@@ -1547,13 +1576,16 @@ function addAura(obj, g, o) {
 }
 // hantu dari model GLB statis: gerak dibuat lewat kode
 function buildGLBGhost(c) {
+  const GU = { uG: { value: 0 }, uV: { value: 0 }, uT: { value: 0 }, uB: { value: 0 } };
   const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
   const mdl = c.src.clone(true); mdl.scale.setScalar(c.sc); mdl.position.y = c.y0 * c.sc; mdl.rotation.y = c.ry || 0; pivot.add(mdl);
   mdl.traverse(o => {
     if (!o.isMesh) return; const m = o.material = o.material.clone();
     m.roughness = 0.88; m.metalness = 0; m.side = THREE.DoubleSide;
     if (m.map) { m.emissive.setHex(c.emis); m.emissiveMap = m.map; m.emissiveIntensity = c.ei; }
-    addRim(m, c.rimC, 0.5);
+    if (c.tone) m.color.multiplyScalar(c.tone);
+    addRim(m, c.rimC, c.rimK || 0.5);
+    if (c.gait) addGait(m, GU, c);
   });
   const glow = glowSprite(c.glowC, 0.5, c.eyeY, c.eyeZ, 0.28); pivot.add(glow);
   const obj = { kind: c.kind, group: g, height: c.h, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
@@ -1578,15 +1610,47 @@ function buildGLBGhost(c) {
     }
     S.py = damp(S.py, tpy, 14, dt); S.sy = damp(S.sy, tsy, 22, dt); S.sx = damp(S.sx, tsx, 22, dt);
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py; pivot.scale.set(S.sx, S.sy, S.sx);
+    GU.uG.value = G; GU.uV.value = Vm; GU.uT.value = t; GU.uB.value = S.bend = damp(S.bend || 0, obj.hopPh !== undefined ? (obj.hopPh < 0.6 ? 0.025 : -0.03) : 0.0, 10, dt);
     glow.material.opacity = (0.22 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   addAura(obj, g, { mist: c.mist, ember: c.ember, embers: c.embers, rim: c.rim });
   return finishGhost(obj);
 }
-function buildPerawat() { return buildGLBGhost({ src: GLB.nurse, kind: 'perawat', sc: 1.18, y0: 0, ry: 0, h: 2.1, move: 'walks', lean: 0.05, emis: 0x2a2624, ei: 0.45, rimC: 0xb8d0ff, rim: 0.6, glowC: 0xff2a1a, eyeY: 1.72, eyeZ: 0.2, mist: 0x8fa6c4, ember: 0xbfd6ff, embers: 0 }); }
-function buildMakhluk() { return buildGLBGhost({ src: GLB.creature, kind: 'makhluk', sc: 2.3, y0: 0.5, ry: -Math.PI / 2, h: 2.4, move: 'walks', lean: 0.0, emis: 0x2a1612, ei: 0.55, rimC: 0xff4a28, rim: 0.9, glowC: 0xff2a1a, eyeY: 2.0, eyeZ: 0.5, mist: 0x6a3a2c, ember: 0xff7a3a, embers: 16 }); }
-function buildPocongGLB() { return buildGLBGhost({ src: GLB.pocong, kind: 'pocong', sc: 1.12, y0: 0.955, ry: 0, h: 2.1, move: 'hops', lean: 0.04, emis: 0x242220, ei: 0.5, rimC: 0xd4dcc8, rim: 0.55, glowC: 0xff2a1a, eyeY: 1.82, eyeZ: 0.3, mist: 0x8a9488, ember: 0xff4a30, embers: 0 }); }
-function buildGhost(kind) { return kind === 'kunti' ? (GLB.ghost ? buildKuntiGLB() : buildKuntiProc()) : kind === 'pocong' ? (GLB.pocong ? buildPocongGLB() : buildPocong()) : kind === 'perawat' && GLB.nurse ? buildPerawat() : kind === 'makhluk' && GLB.creature ? buildMakhluk() : kind === 'prajurit' ? (GLB.warrior ? buildPrajuritGLB() : buildBayangan()) : buildBayangan(); }
+function buildPerawat() { return buildGLBGhost({ src: GLB.nurse, kind: 'perawat', sc: 1.18, y0: 0, ry: 0, h: 2.1, move: 'walks', lean: 0.05, emis: 0x2a2624, ei: 0.04, tone: 0.4, rimC: 0xb8d0ff, rim: 0.3, rimK: 0.22, glowC: 0xff2a1a, eyeY: 1.72, eyeZ: 0.2, mist: 0x8fa6c4, ember: 0xbfd6ff, embers: 0,
+  gait: { up: 'y', side: 'x', fwd: 'z', sideW: 0.07, foot: 0, hip: 0.88, top: 1.75, legAmp: 0.2, lift: 0.07, twist: 0.15, armX: 0.2, armY0: 0.7, armY1: 1.45, armAmp: 0.1, armIdle: 0.012, breath: 0.006, sway: 0.01 } }); }
+function buildMakhluk() { return buildGLBGhost({ src: GLB.creature, kind: 'makhluk', sc: 2.3, y0: 0.5, ry: -Math.PI / 2, h: 2.4, move: 'walks', lean: 0.0, emis: 0x2a1612, ei: 0.5, tone: 0.9, rimC: 0xff4a28, rim: 0.8, glowC: 0xff2a1a, eyeY: 2.0, eyeZ: 0.5, mist: 0x6a3a2c, ember: 0xff7a3a, embers: 16,
+  gait: { up: 'y', side: 'z', fwd: 'x', sideW: 0.05, foot: -0.5, hip: 0.0, top: 0.5, legAmp: 0.16, lift: 0.06, twist: 0.12, armX: 0.14, armY0: -0.3, armY1: 0.3, armAmp: 0.1, armIdle: 0.01, breath: 0.01, sway: 0.01 } }); }
+function buildPocongGLB() { return buildGLBGhost({ src: GLB.pocong, kind: 'pocong', sc: 1.12, y0: 0.955, ry: 0, h: 2.1, move: 'hops', lean: 0.04, emis: 0x242220, ei: 0.04, tone: 0.4, rimC: 0xd4dcc8, rim: 0.25, rimK: 0.2, glowC: 0xff2a1a, eyeY: 1.82, eyeZ: 0.3, mist: 0x8a9488, ember: 0xff4a30, embers: 0,
+  gait: { up: 'y', side: 'x', fwd: 'z', sideW: 0.1, foot: -0.955, hip: -0.955, top: 0.95, legAmp: 0, lift: 0, twist: 0, armX: 9, armY0: 0, armY1: 0.5, armAmp: 0, armIdle: 0, breath: 0.008, sway: 0.012 } }); }
+function buildSmily() {
+  const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
+  const mdl = SkeletonUtils.clone(GLB.smily), mixer = new THREE.AnimationMixer(mdl);
+  const act = GLB.smilyAnim ? mixer.clipAction(GLB.smilyAnim) : null; if (act) { act.play(); mixer.setTime(0); }
+  mdl.updateMatrixWorld(true);
+  const bb = new THREE.Box3(); mdl.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingBox(); bb.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+  const ctr = bb.getCenter(new THREE.Vector3()), SC = 0.0145;
+  mdl.scale.setScalar(SC); mdl.position.set(-ctr.x * SC, -bb.min.y * SC, -ctr.z * SC); pivot.add(mdl);
+  mdl.traverse(o => {
+    if (!o.isMesh) return; o.frustumCulled = false; const m = o.material = o.material.clone();
+    m.roughness = 0.82; m.metalness = 0; m.side = THREE.DoubleSide; m.color.multiplyScalar(0.42);
+    if (m.map) { m.emissive.setHex(0x2a2220); m.emissiveMap = m.map; m.emissiveIntensity = 0.05; }
+    addRim(m, 0xff6a55, 0.2);
+  });
+  const glow = glowSprite(0xff2a1a, 0.4, 0.95, 0.3, 0.14); pivot.add(glow);
+  const obj = { kind: 'smily', group: g, height: 1.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
+  const S = { rx: 0, rz: 0, ry: 0 }, seed = Math.random() * 10;
+  obj.update = function (t, dt) {
+    const A = obj.aggro || 0, V = clamp(obj.vel || 0, 0, 1.4);
+    mixer.update(dt * (0.5 + V * 0.95 + A * 0.25));
+    const bank = clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1);
+    S.rx = damp(S.rx, 0.02 + V * 0.05 + A * 0.08, 6, dt); S.rz = damp(S.rz, bank + Math.sin(t * 0.7 + seed) * 0.02, 6, dt); S.ry = damp(S.ry, Math.sin(t * 0.5 + seed) * 0.06, 5, dt);
+    pivot.rotation.set(S.rx, S.ry, S.rz);
+    glow.material.opacity = (0.1 + A * 0.25) * (0.85 + 0.15 * Math.sin(t * 8));
+  };
+  addAura(obj, g, { mist: 0x7a5a5a, ember: 0xff6a55, embers: 0, rim: 0.4 });
+  return finishGhost(obj);
+}
+function buildGhost(kind) { return kind === 'kunti' ? (GLB.ghost ? buildKuntiGLB() : buildKuntiProc()) : kind === 'pocong' ? (GLB.pocong ? buildPocongGLB() : buildPocong()) : kind === 'smily' && GLB.smily ? buildSmily() : kind === 'perawat' && GLB.nurse ? buildPerawat() : kind === 'makhluk' && GLB.creature ? buildMakhluk() : kind === 'prajurit' ? (GLB.warrior ? buildPrajuritGLB() : buildBayangan()) : buildBayangan(); }
 
 // =====================================================================
 //  RENDERER, KAMERA, KUALITAS GRAFIS, PASCA-PROSES
@@ -2840,6 +2904,7 @@ function updateApparition(dt, t) {
   }
   if (vanish && !a.gone) { a.gone = true; if (a.rush && d < 2.6) { sfxBoom(); P.shake = 1; P.scare = Math.max(P.scare, 0.7); flashScreen(0.5, 140); } }
   if (!vanish && !(a.mode === 'behind' && !a.shown)) a.fade = Math.min(1, a.fade + dt * (a.mode === 'behind' ? 20 : 5)); else if (vanish) a.fade -= dt * 6;
+  { const mv = a.rush && a.fade > 0.5 && !vanish; o.vel = damp(o.vel || 0, mv ? 1.3 : 0, 7, dt); o.gait = (o.gait || 0) + o.vel * 5.8 * dt; o.turn = 0; }
   o.setFade(clamp(a.fade, 0, 1) * (Math.random() < 0.04 ? 0.35 : 1));
   if (o.glow) o.glow.material.opacity = clamp(a.fade, 0, 1) * 0.85;
   o.update(t, dt, false);
