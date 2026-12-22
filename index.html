@@ -1093,8 +1093,8 @@ const LEVELS = [
     stalker: 'perawat', apparitions: ['kunti', 'smily', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
     fog: [0x040a0b, 0.115], hemi: [0x3e5c55, 0x141b19, 0.7], surface: 'ubin',
     start: 'Bau obat dan lumut. Di suatu tempat, lampu neon berdengung sendirian.',
-    caught: 'Bunyi lompatan berhenti tepat di belakangmu. Kain kafan itu sudah menyentuh pundakmu.',
-    hint: 'Pocong melompat mengikuti bunyi. Jangan berlari di koridor panjang tanpa jalan keluar.',
+    caught: 'Langkah sepatu itu berhenti tepat di belakangmu. Tangan berperban itu sudah menyentuh pundakmu.',
+    hint: 'Perawat itu mengikuti bunyi langkahmu. Jangan berlari di koridor panjang tanpa jalan keluar.',
     done: 'Gerbang besi bergeser. Di belakangmu, seluruh lampu gedung mati serentak.',
     map: [
       '#######################',
@@ -1119,7 +1119,8 @@ const LEVELS = [
       { t: 'n', x: 3, z: 2, i: 0 }, { t: 'n', x: 10, z: 6, i: 1 },
       { t: 'a', x: 12, z: 2 }, { t: 'a', x: 20, z: 9 }, { t: 'a', x: 14, z: 14 },
       { t: 'c', x: 5, z: 6 }, { t: 'c', x: 16, z: 6 }, { t: 'c', x: 3, z: 13 },
-      { t: 'b', x: 12, z: 1 }, { t: 'b', x: 12, z: 10, turn: 1 }
+      { t: 'b', x: 12, z: 1 }, { t: 'b', x: 12, z: 10, turn: 1 },
+      { t: 'b', x: 2, z: 3 }, { t: 'b', x: 20, z: 3, turn: 1 }, { t: 'b', x: 2, z: 10 }, { t: 'b', x: 19, z: 12 }
     ],
     notes: [
       { title: 'Laporan jaga malam', body: 'Pasien kamar 13 meninggal sebelum subuh. Kain kafannya sudah dipasang, tapi tali pocongnya tidak sempat dilepas.\n\nSejak itu, setiap malam terdengar bunyi lompatan di koridor. Satu lompatan, satu langkah mendekat.' },
@@ -1273,7 +1274,7 @@ const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldb
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
-  const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc, sm, fl] = await Promise.race([Promise.all([get('ghost.glb'), get('bed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb'), ld.loadAsync('smily.glb').then(g => { g.scene.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); GLB.smilyAnim = g.animations[0] || null; return g.scene; }).catch(() => null), get('flashlight.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null, null, null])]);
+  const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc, sm, fl] = await Promise.race([Promise.all([get('ghost.glb'), get('hospbed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb'), ld.loadAsync('smily.glb').then(g => { g.scene.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); GLB.smilyAnim = g.animations[0] || null; return g.scene; }).catch(() => null), get('flashlight.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null, null, null])]);
   GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr; GLB.nurse = nu; GLB.creature = cr; GLB.pocong = pc; GLB.smily = sm; GLB.flash = fl; upgradeFlashlight();
 }
 
@@ -2084,11 +2085,11 @@ function updateDolls(dt) {
 function placeBed(e, x, z, old) {
   const sc = L.scene, turn = e.turn !== undefined ? e.turn : (old ? 0 : L.theme === 'rumah' ? 1 : 0), SB = 0.92;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn ? Math.PI / 2 : 0; sc.add(g);
-  const m = (old ? GLB.oldbed : GLB.bed).clone(true); m.scale.setScalar(old ? 0.0041 : SB); g.add(m); // Old Bed: Memorie, CC-BY 4.0 (satuan model cm)
+  const m = (old ? GLB.oldbed : GLB.bed).clone(true); m.scale.setScalar(old ? 0.0041 : 0.0098); if (!old) m.position.set(0, 0.015, -0.0069); g.add(m); // Old Bed: Memorie, CC-BY 4.0 (satuan model cm)
   m.traverse(o => {
     if (!o.isMesh) return;
     if (old) { o.material = o.material.clone(); o.castShadow = o.receiveShadow = true; if (o.material.map) { o.material.emissive.setHex(0x1c1814); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.35; } return; }
-    o.material = o.material.clone();
+    o.material = o.material.clone(); o.material.metalness = Math.min(o.material.metalness || 0, 0.12);
     if (o.material.transparent) { // bercak darah di lantai
       o.castShadow = false; o.receiveShadow = true; o.scale.setScalar(0.72); o.renderOrder = 1;
       o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -4; o.material.polygonOffsetUnits = -4;
@@ -2096,7 +2097,7 @@ function placeBed(e, x, z, old) {
   });
   if (GLB.doll && old) placeDoll(g, turn, x, z, 0.62);
   if (old && L.def.combat) buildBedKey(g);
-  const hl = old ? 1.05 : 1.12, hw = old ? 0.85 : 0.62;
+  const hl = old ? 1.05 : 1.0, hw = old ? 0.85 : 0.68;
   L.boxes.push(turn ? { minx: x - hw, maxx: x + hw, minz: z - hl, maxz: z + hl } : { minx: x - hl, maxx: x + hl, minz: z - hw, maxz: z + hw });
 }
 function buildExtra(e, S) {
