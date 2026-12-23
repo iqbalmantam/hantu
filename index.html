@@ -1753,15 +1753,15 @@ function upgradeFlashlight() {
     o.material = new THREE.MeshMatcapMaterial({ matcap: mc, map: src.map || null, color: 0xffffff, depthTest: false, fog: false });
     o.renderOrder = 999;
   });
-  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x8a6650, depthTest: false, fog: false }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false });
+  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x3a3330, depthTest: false, fog: false }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false });
   const grip = new THREE.Group(); grip.renderOrder = 1000;
-  const fist = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.03, 6, 14), skin); fist.rotation.x = Math.PI / 2; fist.scale.set(1.1, 1, 1); fist.position.set(0.004, -0.006, 0.0);
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.05, 4, 8), skin); thumb.position.set(-0.028, 0.04, -0.03); thumb.rotation.set(Math.PI / 2, 0, 0.5);
+  const fist = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.03, 6, 14), skin); fist.rotation.x = Math.PI / 2; fist.scale.set(1.2, 1, 1); fist.position.set(0.004, -0.03, 0.02);
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 4, 8), skin); thumb.position.set(-0.02, 0.026, -0.02); thumb.rotation.set(Math.PI / 2, 0, 0.5);
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.6, 14), cloth); arm.position.set(0.17, -0.19, 0.4); arm.lookAt(new THREE.Vector3(0.01, -0.07, 0.07)); arm.rotateX(Math.PI / 2);
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 14), cloth); cuff.position.set(0.045, -0.085, 0.13); cuff.lookAt(new THREE.Vector3(0.01, -0.07, 0.07)); cuff.rotateX(Math.PI / 2);
   [fist, thumb, arm, cuff].forEach(m => { m.renderOrder = 1000; });
   flashModel.add(mdl, arm, cuff, fist, thumb); flashModel.userData.glb = true;
-  flashModel.position.set(0.19, -0.18, -0.5); flashModel.scale.setScalar(0.78); flashModel.rotation.set(0.06, 0.4, 0.05);
+  flashModel.position.set(0.19, -0.18, -0.5); flashModel.scale.setScalar(0.88); flashModel.rotation.set(0.06, 0.4, 0.05);
 }
 (function makeFlashlight() {
   flashlight = new THREE.SpotLight(0xfff0d2, 70, 28, Math.PI / 5.8, 0.7, 1.3);
