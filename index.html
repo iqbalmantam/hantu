@@ -1270,12 +1270,131 @@ function glowSprite(color, size, y, z, op = 0.85) {
 // =====================================================================
 //  MODEL 3D (GLB): hantu dan tempat tidur. Jika gagal dimuat, dipakai model buatan kode.
 // =====================================================================
-const GLB = { ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null, keris: null, nurse: null, creature: null, pocong: null, smily: null, smilyAnim: null, flash: null };
+// ===== RIG OTOMATIS: tulang + bobot kulit untuk model statis, lalu animasi prosedural pada tulang =====
+const _AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+function rigSegDist(p, a, b) {
+  const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, l2 = abx * abx + aby * aby + abz * abz || 1e-9;
+  let t = ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = p.x - a.x - abx * t, dy = p.y - a.y - aby * t, dz = p.z - a.z - abz * t; return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+function rigBuild(scene, cfg) {
+  const V3 = THREE.Vector3, up = cfg.up, sd = cfg.side, fw = cfg.fwd;
+  const P = (u, s = 0, f = 0) => { const v = new V3(); v[up] = u; v[sd] = s; v[fw] = f; return v; };
+  const J = {}, parent = {}, order = [], segs = [];
+  const add = (name, pos, par) => { J[name] = pos; parent[name] = par; order.push(name); };
+  if (cfg.chain) {
+    cfg.chain.forEach((y, i) => add('c' + i, P(y), i ? 'c' + (i - 1) : null));
+    for (let i = 0; i < cfg.chain.length - 1; i++) segs.push({ b: 'c' + i, a: J['c' + i], c: J['c' + (i + 1)], w: 1 });
+  } else {
+    add('root', P(cfg.hip), null); add('spine', P(cfg.hip + (cfg.shoulderY - cfg.hip) * 0.45), 'root'); add('chest', P(cfg.shoulderY - 0.02), 'spine');
+    add('neck', P(cfg.neckY), 'chest'); add('head', P(cfg.headY), 'neck');
+    for (const k of [1, -1]) {
+      const n = k > 0 ? 'L' : 'R';
+      add('sh' + n, P(cfg.shoulderY, k * cfg.shoulderS), 'chest'); add('el' + n, P(cfg.elbowY, k * cfg.elbowS), 'sh' + n); add('wr' + n, P(cfg.wristY, k * cfg.wristS), 'el' + n);
+      add('hp' + n, P(cfg.hip, k * cfg.legS), 'root'); add('kn' + n, P(cfg.knee, k * cfg.legS, cfg.kneeF || 0), 'hp' + n); add('an' + n, P(cfg.ankle, k * cfg.legS), 'kn' + n);
+      add('to' + n, P(cfg.floor + 0.012, k * cfg.legS, cfg.toeF || 0.08), 'an' + n);
+    }
+    const lowRoot = P(cfg.hip - (cfg.skirt || 0.02), 0, 0);
+    segs.push({ b: 'root', a: lowRoot, c: J.spine }, { b: 'spine', a: J.spine, c: J.chest }, { b: 'chest', a: J.chest, c: J.neck }, { b: 'head', a: J.neck, c: P(cfg.headTop) });
+    for (const n of ['L', 'R']) {
+      const dirw = new V3().subVectors(J['wr' + n], J['el' + n]).normalize();
+      segs.push({ b: 'sh' + n, a: J['sh' + n], c: J['el' + n] }, { b: 'el' + n, a: J['el' + n], c: J['wr' + n].clone().addScaledVector(dirw, cfg.handLen || 0.07) },
+        { b: 'hp' + n, a: J['hp' + n], c: J['kn' + n] }, { b: 'kn' + n, a: J['kn' + n], c: J['an' + n] }, { b: 'an' + n, a: J['an' + n], c: J['to' + n] });
+    }
+  }
+  const bones = {}; order.forEach(n => { const b = new THREE.Bone(); b.name = 'rb_' + n; bones[n] = b; });
+  order.forEach(n => { const par = parent[n]; b: { const b = bones[n]; if (par) { b.position.copy(J[n]).sub(J[par]); bones[par].add(b); } else b.position.copy(J[n]); } });
+  const tpl = new THREE.Group(); const roots = order.filter(n => !parent[n]); roots.forEach(n => tpl.add(bones[n]));
+  scene.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert();
+  const arr = order.map(n => bones[n]), idx = {}; order.forEach((n, i) => idx[n] = i);
+  const p = new V3(), pw = cfg.pw || 4, eps = cfg.eps || 0.015;
+  const meshes = []; scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const skinned = [];
+  for (const m of meshes) {
+    const g = m.geometry.clone();
+    for (const nm of ['position', 'normal', 'tangent']) { const at = g.attributes[nm]; if (!at) continue; const f = new Float32Array(at.count * at.itemSize); for (let i = 0; i < at.count; i++) { f[i * at.itemSize] = at.getX(i); f[i * at.itemSize + 1] = at.getY(i); f[i * at.itemSize + 2] = at.getZ(i); if (at.itemSize > 3) f[i * at.itemSize + 3] = at.getW(i); } g.setAttribute(nm, new THREE.BufferAttribute(f, at.itemSize)); }
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    const pos = g.attributes.position, n = pos.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), ws = new Float32Array(segs.length);
+    for (let i = 0; i < n; i++) {
+      p.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+      if (cfg.chain) { // rantai: bobot linear menurut tinggi
+        const y = p[up], ys = cfg.chain; let k = 0; while (k < ys.length - 2 && y > ys[k + 1]) k++;
+        const t = THREE.MathUtils.clamp((y - ys[k]) / (ys[k + 1] - ys[k]), 0, 1); si[i * 4] = k; si[i * 4 + 1] = k + 1; sw[i * 4] = 1 - t; sw[i * 4 + 1] = t; continue;
+      }
+      let sum = 0; for (let j = 0; j < segs.length; j++) { const d = rigSegDist(p, segs[j].a, segs[j].c); const w = 1 / Math.pow(d + eps, pw); ws[j] = w; sum += w; }
+      // empat bobot terbesar
+      let t0 = -1, t1 = -1, t2 = -1, t3 = -1;
+      for (let j = 0; j < segs.length; j++) { const w = ws[j]; if (t0 < 0 || w > ws[t0]) { t3 = t2; t2 = t1; t1 = t0; t0 = j; } else if (t1 < 0 || w > ws[t1]) { t3 = t2; t2 = t1; t1 = j; } else if (t2 < 0 || w > ws[t2]) { t3 = t2; t2 = j; } else if (t3 < 0 || w > ws[t3]) t3 = j; }
+      const tops = [t0, t1, t2, t3]; let ts = 0; tops.forEach(j => { if (j >= 0) ts += ws[j]; });
+      tops.forEach((j, q) => { if (j >= 0) { si[i * 4 + q] = idx[segs[j].b]; sw[i * 4 + q] = ws[j] / ts; } });
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    const sm = new THREE.SkinnedMesh(g, m.material); sm.frustumCulled = false; sm.name = m.name; skinned.push(sm); tpl.add(sm);
+  }
+  tpl.updateMatrixWorld(true);
+  const skel = new THREE.Skeleton(arr);
+  skinned.forEach(sm => sm.bind(skel, new THREE.Matrix4()));
+  tpl.userData.rigCfg = cfg; tpl.userData.rigNames = order;
+  return tpl;
+}
+function rigClone(tpl) { const c = SkeletonUtils.clone(tpl); c.userData.rigCfg = tpl.userData.rigCfg; c.userData.rb = {}; tpl.userData.rigNames.forEach(n => { c.userData.rb[n] = c.getObjectByName('rb_' + n); c.userData.rb[n].userData.rest = c.userData.rb[n].position.clone(); }); return c; }
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+function rigRot(b, s, aS, aU, aF) { // putar tulang: s = {S,U,F} vektor sumbu
+  _q1.setFromAxisAngle(s.S, aS); _q2.setFromAxisAngle(s.U, aU); _q3.setFromAxisAngle(s.F, aF); b.quaternion.copy(_q1).multiply(_q2).multiply(_q3);
+}
+function rigPose(rig, p) {
+  const cfg = rig.userData.rigCfg, B = rig.userData.rb, ax = rig.userData.ax || (rig.userData.ax = { S: _AX[cfg.side].clone(), U: _AX[cfg.up].clone(), F: _AX[cfg.fwd].clone() });
+  const sg = cfg.sgn || 1, V = p.V, A = p.A || 0, fl = p.fl || 0, cu = p.cu || 0, G = p.G, t = p.t, sinG = Math.sin(G);
+  if (cfg.chain) {
+    const n = cfg.chain.length;
+    for (let i = 1; i < n; i++) {
+      const k = i / (n - 1), wave = Math.sin(t * 2.2 - i * 0.9);
+      const bendF = (p.bend || 0) * sg + wave * 0.05 * (0.4 + V) + Math.sin(t * 0.9) * 0.015 + A * 0.03 - fl * 0.07;
+      const bendS = Math.sin(t * 0.7 - i * 0.6) * 0.04 + Math.sin(G * 0.5) * 0.05 * V + (p.bank || 0) * 0.2 + cu * 0.06 + Math.sin(t * 38) * 0.02 * fl * k;
+      rigRot(B['c' + i], ax, bendF / (n - 1) * 1.4, Math.sin(t * 0.5) * 0.04 / (n - 1) * (i > n - 3 ? 3 : 0) * 3, bendS);
+    }
+    return;
+  }
+  const lean = (0.05 + 0.07 * V + A * 0.1 - fl * 0.2) * sg;
+  const root = B.root; root.position.copy(root.userData.rest); root.position[cfg.up] += (Math.cos(2 * G) * 0.5 - 0.5) * (cfg.bob || 0.03) * V + Math.sin(t * 1.3) * 0.003;
+  root.position[cfg.side] += Math.sin(G) * (cfg.sway || 0.012) * V;
+  rigRot(root, ax, lean * 0.4, sinG * 0.14 * V, Math.sin(G) * 0.04 * V);
+  rigRot(B.spine, ax, lean * 0.3 + Math.sin(t * 1.3) * 0.012, -sinG * 0.1 * V, -Math.sin(G) * 0.03 * V);
+  rigRot(B.chest, ax, lean * 0.3 + Math.sin(t * 1.3 + 0.4) * 0.012, -sinG * 0.06 * V, 0);
+  const lookY = Math.sin(t * 0.5 + (p.seed || 0)) * 0.12 + cu * Math.sin(t * 1.1) * 0.45 + (p.look || 0);
+  rigRot(B.neck, ax, lean * 0.2, lookY * 0.5 + sinG * 0.04 * V, cu * 0.2 + Math.sin(t * 38) * 0.03 * fl);
+  rigRot(B.head, ax, -lean * 0.5 + cu * 0.08 + fl * 0.12, lookY * 0.5, cu * 0.28 + (p.tilt || 0));
+  const aim = p.atk || 0; // 0..1 lengan terangkat (serangan)
+  for (const [k, n] of [[1, 'L'], [-1, 'R']]) {
+    const ph = G + (k > 0 ? 0 : Math.PI), sw = Math.sin(ph), cw = Math.cos(ph);
+    const thigh = sw * (cfg.stride || 0.55) * V * sg;
+    const knee = (Math.max(0, cw) * 1.05 * V + 0.04) * -sg;
+    rigRot(B['hp' + n], ax, thigh, k * 0.03, k * 0.02 * V);
+    rigRot(B['kn' + n], ax, knee, 0, 0);
+    rigRot(B['an' + n], ax, -(thigh + knee) * 0.55 - Math.max(0, -cw) * 0.15 * V * sg, 0, 0);
+    const swing = -sw * (cfg.armSwing || 0.45) * V * sg;
+    const flex = (0.28 + 0.38 * Math.max(0, -sw) * V + 0.3 * A) * sg * (cfg.elbowSgn || 1);
+    const raise = (A * 0.28 + aim * 1.3 + fl * 0.7) * sg * (cfg.raiseSgn || 1);
+    rigRot(B['sh' + n], ax, swing + raise + Math.sin(t * 0.9 + k) * 0.02, 0, k * (cfg.armOut || 0.06) * (1 + A * 0.4) + k * fl * 0.2);
+    rigRot(B['el' + n], ax, flex + aim * 0.5 * sg, 0, 0);
+    rigRot(B['wr' + n], ax, 0.1 * sw * V, 0, 0);
+  }
+}
+
+const RIG_CFG = {
+  pocong: { up: 'y', side: 'x', fwd: 'z', sgn: -1, chain: [-0.95, -0.55, -0.15, 0.25, 0.6, 0.95] },
+  warrior: { up: 'y', side: 'z', fwd: 'x', sgn: 1, hip: -0.02, skirt: 0.14, knee: -0.27, kneeF: 0.03, ankle: -0.46, floor: -0.5, toeF: 0.09, shoulderY: 0.22, shoulderS: 0.11, elbowY: 0.03, elbowS: 0.2, wristY: -0.1, wristS: 0.22, neckY: 0.27, headY: 0.33, headTop: 0.5, legS: 0.06, handLen: 0.1, bob: 0.025, sway: 0.01 },
+  nurse: { up: 'y', side: 'x', fwd: 'z', sgn: -1, hip: 0.9, skirt: 0.22, knee: 0.42, ankle: 0.08, floor: 0, shoulderY: 1.4, shoulderS: 0.17, elbowY: 1.14, elbowS: 0.28, wristY: 0.86, wristS: 0.36, neckY: 1.52, headY: 1.6, headTop: 1.75, legS: 0.075, handLen: 0.1, bob: 0.03, sway: 0.012, stride: 0.5 },
+  creature: { up: 'y', side: 'z', fwd: 'x', sgn: 1, hip: -0.03, skirt: 0.12, knee: -0.22, kneeF: 0.1, ankle: -0.42, floor: -0.5, toeF: 0.1, shoulderY: 0.3, shoulderS: 0.16, elbowY: 0.02, elbowS: 0.27, wristY: -0.12, wristS: 0.3, neckY: 0.34, headY: 0.4, headTop: 0.5, legS: 0.09, handLen: 0.12, bob: 0.025, sway: 0.012, stride: 0.42 }
+};
+
+const GLB = { rig: {}, ghost: null, bed: null, box: null, warrior: null, doll: null, oldbed: null, cupboard: null, keris: null, nurse: null, creature: null, pocong: null, smily: null, smilyAnim: null, flash: null };
 async function loadModels() {
   const ld = new GLTFLoader();
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
   const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc, sm, fl] = await Promise.race([Promise.all([get('ghost.glb'), get('hospbed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb'), ld.loadAsync('smily.glb').then(g => { g.scene.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); GLB.smilyAnim = g.animations[0] || null; return g.scene; }).catch(() => null), get('flashlight.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null, null, null])]);
   GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr; GLB.nurse = nu; GLB.creature = cr; GLB.pocong = pc; GLB.smily = sm; GLB.flash = fl; upgradeFlashlight();
+  try { for (const [k, src] of [['warrior', GLB.warrior], ['nurse', GLB.nurse], ['creature', GLB.creature], ['pocong', GLB.pocong]]) if (src) GLB.rig[k] = rigBuild(src, RIG_CFG[k]); } catch (e) { console.warn('rig gagal', e); GLB.rig = {}; }
 }
 
 function buildKuntiGLB() {
@@ -1324,7 +1443,7 @@ function buildKuntiGLB() {
 // Prajurit iblis (bab 1). Model: "Demonic Warrior" oleh adhamasalah, CC-BY 4.0. Model statis, geraknya dibuat lewat kode.
 function buildPrajuritGLB() {
   const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const SC = 2.45, mdl = GLB.warrior.clone(true);
+  const RIGGED = !!GLB.rig.warrior, SC = 2.45, mdl = RIGGED ? rigClone(GLB.rig.warrior) : GLB.warrior.clone(true);
   mdl.scale.setScalar(SC); mdl.position.y = 0.5 * SC; mdl.rotation.y = -Math.PI / 2; pivot.add(mdl);
   mdl.traverse(o => {
     if (!o.isMesh) return;
@@ -1334,7 +1453,7 @@ function buildPrajuritGLB() {
   });
   const GU = { uG: { value: 0 }, uV: { value: 0 }, uT: { value: 0 }, uB: { value: 0 } };
   const GC = { kind: 'prajurit', gait: { up: 'y', side: 'z', fwd: 'x', sideW: 0.04, foot: -0.5, hip: -0.02, top: 0.5, legAmp: 0.13, lift: 0.07, twist: 0.1, armX: 0.14, armY0: -0.3, armY1: 0.28, armAmp: 0.09, armIdle: 0.012, breath: 0.008, sway: 0.008 } };
-  mdl.traverse(o => { if (o.isMesh) { addRim(o.material, 0xff3a1c, 0.5); addGait(o.material, GU, GC); } });
+  mdl.traverse(o => { if (o.isMesh) { addRim(o.material, 0xff3a1c, 0.5); if (!RIGGED) addGait(o.material, GU, GC); } });
   const glow = glowSprite(0xff2a1a, 0.38, 2.12, 0.24, 0.28); pivot.add(glow);
   const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, atk: null, atkK: 0, hitFlash: 0 };
   const ease = k => k * k * (3 - 2 * k);
@@ -1352,6 +1471,7 @@ function buildPrajuritGLB() {
     S.ry = damp(S.ry, CU * Math.sin(t * 1.1 + seed) * 0.3 + (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
     S.py = damp(S.py, Math.abs(ph) * 0.07 * V + Math.sin(t * 1.4 + seed) * 0.012 * (1 - V), 16, dt);
     GU.uG.value = G; GU.uV.value = V; GU.uT.value = t;
+    if (RIGGED) { const am = obj.atk === 'windup' ? ease(K) : obj.atk === 'strike' ? 1 - Math.min(1, K * 2.4) : 0; rigPose(mdl, { G, V: obj.atk && obj.atk !== 'recover' ? 0 : V, A, t, fl: FL, cu: CU, seed, atk: am, bank: clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1) }); }
     let rx = S.rx, py = S.py, rz = S.rz, ry = S.ry;
     let gl = 0;
     if (obj.atk === 'windup') { rx = lerp(rx, -0.4, ease(K)); py += K * 0.2; rz += Math.sin(t * 42) * 0.025 * K; ry = 0; gl = K * 0.5; }
@@ -1584,14 +1704,14 @@ function addAura(obj, g, o) {
 function buildGLBGhost(c) {
   const GU = { uG: { value: 0 }, uV: { value: 0 }, uT: { value: 0 }, uB: { value: 0 } };
   const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const mdl = c.src.clone(true); mdl.scale.setScalar(c.sc); mdl.position.y = c.y0 * c.sc; mdl.rotation.y = c.ry || 0; pivot.add(mdl);
+  const RIGGED = !!(c.rigKey && GLB.rig[c.rigKey]), mdl = RIGGED ? rigClone(GLB.rig[c.rigKey]) : c.src.clone(true); mdl.scale.setScalar(c.sc); mdl.position.y = c.y0 * c.sc; mdl.rotation.y = c.ry || 0; pivot.add(mdl);
   mdl.traverse(o => {
     if (!o.isMesh) return; const m = o.material = o.material.clone();
     m.roughness = 0.88; m.metalness = 0; m.side = THREE.DoubleSide;
     if (m.map) { m.emissive.setHex(c.emis); m.emissiveMap = m.map; m.emissiveIntensity = c.ei; }
     if (c.tone) m.color.multiplyScalar(c.tone);
     addRim(m, c.rimC, c.rimK || 0.5);
-    if (c.gait) addGait(m, GU, c);
+    if (c.gait && !RIGGED) addGait(m, GU, c);
   });
   const glow = glowSprite(c.glowC, 0.5, c.eyeY, c.eyeZ, 0.28); pivot.add(glow);
   const obj = { kind: c.kind, group: g, height: c.h, glow, aggro: 0, tw: 1, twk: 0, tx: 0, tz: 0 };
@@ -1618,16 +1738,17 @@ function buildGLBGhost(c) {
     S.py = damp(S.py, tpy, 14, dt); S.sy = damp(S.sy, tsy, 22, dt); S.sx = damp(S.sx, tsx, 22, dt);
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py; pivot.scale.set(S.sx, S.sy, S.sx);
     GU.uG.value = G; GU.uV.value = Vm; GU.uT.value = t; GU.uB.value = S.bend = damp(S.bend || 0, obj.hopPh !== undefined ? (obj.hopPh < 0.6 ? 0.025 : -0.03) : 0.0, 10, dt);
+    if (RIGGED) rigPose(mdl, { G, V: Vm, A, t, fl: FL, cu: CU, seed, bend: S.bend * 4, bank });
     glow.material.opacity = (0.22 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   addAura(obj, g, { mist: c.mist, ember: c.ember, embers: c.embers, rim: c.rim });
   return finishGhost(obj);
 }
-function buildPerawat() { return buildGLBGhost({ src: GLB.nurse, kind: 'perawat', sc: 1.18, y0: 0, ry: 0, h: 2.1, move: 'walks', lean: 0.05, emis: 0x2a2624, ei: 0.04, tone: 0.4, rimC: 0xb8d0ff, rim: 0.3, rimK: 0.22, glowC: 0xff2a1a, eyeY: 1.72, eyeZ: 0.2, mist: 0x8fa6c4, ember: 0xbfd6ff, embers: 0,
+function buildPerawat() { return buildGLBGhost({ src: GLB.nurse, kind: 'perawat', rigKey: 'nurse', sc: 1.18, y0: 0, ry: 0, h: 2.1, move: 'walks', lean: 0.05, emis: 0x2a2624, ei: 0.04, tone: 0.4, rimC: 0xb8d0ff, rim: 0.3, rimK: 0.22, glowC: 0xff2a1a, eyeY: 1.72, eyeZ: 0.2, mist: 0x8fa6c4, ember: 0xbfd6ff, embers: 0,
   gait: { up: 'y', side: 'x', fwd: 'z', sideW: 0.07, foot: 0, hip: 0.88, top: 1.75, legAmp: 0.2, lift: 0.07, twist: 0.15, armX: 0.2, armY0: 0.7, armY1: 1.45, armAmp: 0.1, armIdle: 0.012, breath: 0.006, sway: 0.01 } }); }
-function buildMakhluk() { return buildGLBGhost({ src: GLB.creature, kind: 'makhluk', sc: 2.3, y0: 0.5, ry: -Math.PI / 2, h: 2.4, move: 'walks', lean: 0.0, emis: 0x2a1612, ei: 0.5, tone: 0.9, rimC: 0xff4a28, rim: 0.8, glowC: 0xff2a1a, eyeY: 2.0, eyeZ: 0.5, mist: 0x6a3a2c, ember: 0xff7a3a, embers: 16,
+function buildMakhluk() { return buildGLBGhost({ src: GLB.creature, kind: 'makhluk', rigKey: 'creature', sc: 2.3, y0: 0.5, ry: -Math.PI / 2, h: 2.4, move: 'walks', lean: 0.0, emis: 0x2a1612, ei: 0.5, tone: 0.9, rimC: 0xff4a28, rim: 0.8, glowC: 0xff2a1a, eyeY: 2.0, eyeZ: 0.5, mist: 0x6a3a2c, ember: 0xff7a3a, embers: 16,
   gait: { up: 'y', side: 'z', fwd: 'x', sideW: 0.05, foot: -0.5, hip: 0.0, top: 0.5, legAmp: 0.16, lift: 0.06, twist: 0.12, armX: 0.14, armY0: -0.3, armY1: 0.3, armAmp: 0.1, armIdle: 0.01, breath: 0.01, sway: 0.01 } }); }
-function buildPocongGLB() { return buildGLBGhost({ src: GLB.pocong, kind: 'pocong', sc: 1.12, y0: 0.955, ry: 0, h: 2.1, move: 'hops', lean: 0.04, emis: 0x242220, ei: 0.04, tone: 0.4, rimC: 0xd4dcc8, rim: 0.25, rimK: 0.2, glowC: 0xff2a1a, eyeY: 1.82, eyeZ: 0.3, mist: 0x8a9488, ember: 0xff4a30, embers: 0,
+function buildPocongGLB() { return buildGLBGhost({ src: GLB.pocong, kind: 'pocong', rigKey: 'pocong', sc: 1.12, y0: 0.955, ry: 0, h: 2.1, move: 'hops', lean: 0.04, emis: 0x242220, ei: 0.04, tone: 0.4, rimC: 0xd4dcc8, rim: 0.25, rimK: 0.2, glowC: 0xff2a1a, eyeY: 1.82, eyeZ: 0.3, mist: 0x8a9488, ember: 0xff4a30, embers: 0,
   gait: { up: 'y', side: 'x', fwd: 'z', sideW: 0.1, foot: -0.955, hip: -0.955, top: 0.95, legAmp: 0, lift: 0, twist: 0, armX: 9, armY0: 0, armY1: 0.5, armAmp: 0, armIdle: 0, breath: 0.008, sway: 0.012 } }); }
 function buildSmily() {
   const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
