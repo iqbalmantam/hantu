@@ -1306,9 +1306,10 @@ function buildKuntiGLB() {
     if (obj.tw <= 0) { obj.tw = rand(1.2, 3.4) / (1 + A * 2.2); obj.twk = 0.18; obj.tx = (Math.random() - 0.5) * 0.7; obj.tz = (Math.random() - 0.5) * 0.5; }
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
     const bank = clamp(-(obj.turn || 0) * 0.06, -0.16, 0.16);
-    const trx = 0.04 + A * 0.3 + Vm * 0.1 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.12 : 0);
-    const trz = Math.sin(t * 0.8 + seed) * 0.035 + bank + (tw ? obj.tz : 0) + smoothNoise(t, seed) * 0.025 * A;
-    const try_ = tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.08;
+    const FL = obj.flinch || 0, CU = obj.curi || 0;
+    const trx = 0.04 + A * 0.3 + Vm * 0.1 + Math.sin(t * 0.9) * 0.02 + (tw ? 0.12 : 0) - FL * 0.2 + CU * 0.06;
+    const trz = Math.sin(t * 0.8 + seed) * 0.035 + bank + (tw ? obj.tz : 0) + smoothNoise(t, seed) * 0.025 * A + Math.sin(t * 36) * 0.05 * FL + CU * 0.16;
+    const try_ = (tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.08) + CU * Math.sin(t * 1.0 + seed) * 0.4;
     const k = tw ? 18 : 7;
     S.rx = damp(S.rx, trx, k, dt); S.rz = damp(S.rz, trz, k, dt); S.ry = damp(S.ry, try_, k, dt);
     S.py = damp(S.py, Math.sin(t * 1.3 + seed) * 0.03 + Math.sin(t * 2.6) * 0.008 * Vm + A * 0.04, 6, dt);
@@ -1343,9 +1344,10 @@ function buildPrajuritGLB() {
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
     const bank = clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1);
     const k = tw ? 18 : 9;
-    S.rx = damp(S.rx, 0.06 + A * 0.22 + V * 0.05 + Math.sin(G * 2) * 0.015 * V + Math.sin(t * 1.1) * 0.01 * (1 - V), k, dt);
-    S.rz = damp(S.rz, ph * 0.05 * V + Math.sin(t * 0.7 + seed) * 0.015 * (1 - V) + bank, k, dt);
-    S.ry = damp(S.ry, (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
+    const FL = obj.flinch || 0, CU = obj.curi || 0;
+    S.rx = damp(S.rx, 0.06 - FL * 0.16 + CU * 0.05 + A * 0.22 + V * 0.05 + Math.sin(G * 2) * 0.015 * V + Math.sin(t * 1.1) * 0.01 * (1 - V), k, dt);
+    S.rz = damp(S.rz, Math.sin(t * 38) * 0.035 * FL + CU * 0.12 + ph * 0.05 * V + Math.sin(t * 0.7 + seed) * 0.015 * (1 - V) + bank, k, dt);
+    S.ry = damp(S.ry, CU * Math.sin(t * 1.1 + seed) * 0.3 + (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
     S.py = damp(S.py, Math.abs(ph) * 0.07 * V + Math.sin(t * 1.4 + seed) * 0.012 * (1 - V), 16, dt);
     let rx = S.rx, py = S.py, rz = S.rz, ry = S.ry;
     let gl = 0;
@@ -1599,9 +1601,10 @@ function buildGLBGhost(c) {
     const tw = obj.twk > 0; if (tw) obj.twk -= dt;
     const breathe = Math.sin(t * 1.3 + seed) * 0.012, nz = smoothNoise(t, seed);
     const bank = clamp(-(obj.turn || 0) * 0.045, -0.12, 0.12);
-    const trx = c.lean + A * 0.22 + Vm * 0.06 + Math.sin(t * 0.9) * 0.02 + (walks ? Math.sin(G * 2) * 0.012 * Vm : 0) + (tw ? 0.1 : 0);
-    const trz = (walks ? Math.sin(G) * 0.05 * Vm : 0) + Math.sin(t * 0.8 + seed) * 0.03 * (1 - Vm * 0.5) + bank + (tw ? obj.tz : 0) + nz * 0.02 * A;
-    const try_ = (walks ? Math.sin(G) * 0.08 * Vm : 0) + (tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.07);
+    const FL = obj.flinch || 0, CU = obj.curi || 0;
+    const trx = c.lean + A * 0.22 + Vm * 0.06 + Math.sin(t * 0.9) * 0.02 + (walks ? Math.sin(G * 2) * 0.012 * Vm : 0) + (tw ? 0.1 : 0) - FL * 0.16 + CU * 0.05;
+    const trz = (walks ? Math.sin(G) * 0.05 * Vm : 0) + Math.sin(t * 0.8 + seed) * 0.03 * (1 - Vm * 0.5) + bank + (tw ? obj.tz : 0) + nz * 0.02 * A + Math.sin(t * 38) * 0.04 * FL + CU * 0.13;
+    const try_ = (walks ? Math.sin(G) * 0.08 * Vm : 0) + (tw ? obj.tx : Math.sin(t * 0.5 + seed) * 0.07) + CU * Math.sin(t * 1.1 + seed) * 0.35;
     const k = tw ? 20 : 8;
     S.rx = damp(S.rx, trx, k, dt); S.rz = damp(S.rz, trz, k, dt); S.ry = damp(S.ry, try_, k, dt);
     let tpy = walks ? Math.abs(Math.sin(G)) * 0.06 * Vm + breathe * (1 - Vm) : Math.sin(t * 1.3) * 0.03 + A * 0.04, tsy = 1, tsx = 1;
@@ -1744,23 +1747,26 @@ function upgradeFlashlight() {
   const keep = flashModel.userData.lens, old = flashModel.children.slice();
   old.forEach(m => { if (m.material !== keep) flashModel.remove(m); else { m.position.set(0, -0.026, -0.213); m.scale.setScalar(1.15); } });
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d');
-  const gr = cx.createRadialGradient(22, 20, 2, 32, 32, 34); gr.addColorStop(0, '#f2f2f6'); gr.addColorStop(0.45, '#b4b6be'); gr.addColorStop(1, '#101114'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+  const gr = cx.createRadialGradient(22, 20, 2, 32, 32, 34); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#d2d4dc'); gr.addColorStop(1, '#101114'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
   const mc = new THREE.CanvasTexture(cv); mc.colorSpace = THREE.SRGBColorSpace;
   const mdl = GLB.flash.clone(true), SC = 2.6;
   mdl.scale.setScalar(SC); mdl.rotation.y = Math.PI / 2; mdl.position.set(-0.01 * SC, -0.01 * SC, 0.0);
   mdl.traverse(o => {
     if (!o.isMesh) return; const src = o.material;
-    o.material = new THREE.MeshMatcapMaterial({ matcap: mc, map: src.map || null, color: 0xffffff, depthTest: false, fog: false });
+    o.material = new THREE.MeshMatcapMaterial({ matcap: mc, map: src.map || null, color: 0xffffff, depthTest: false, fog: false, transparent: true });
     o.renderOrder = 999;
   });
-  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x3a3330, depthTest: false, fog: false }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false });
-  const grip = new THREE.Group(); grip.renderOrder = 1000;
-  const fist = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.03, 6, 14), skin); fist.rotation.x = Math.PI / 2; fist.scale.set(1.2, 1, 1); fist.position.set(0.004, -0.03, 0.02);
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 4, 8), skin); thumb.position.set(-0.02, 0.026, -0.02); thumb.rotation.set(Math.PI / 2, 0, 0.5);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.6, 14), cloth); arm.position.set(0.17, -0.19, 0.4); arm.lookAt(new THREE.Vector3(0.01, -0.07, 0.07)); arm.rotateX(Math.PI / 2);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 14), cloth); cuff.position.set(0.045, -0.085, 0.13); cuff.lookAt(new THREE.Vector3(0.01, -0.07, 0.07)); cuff.rotateX(Math.PI / 2);
-  [fist, thumb, arm, cuff].forEach(m => { m.renderOrder = 1000; });
-  flashModel.add(mdl, arm, cuff, fist, thumb); flashModel.userData.glb = true;
+  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2e2724, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
+  const handParts = [];
+  for (let i = 0; i < 4; i++) { // empat jari melingkari badan senter
+    const f = new THREE.Mesh(new THREE.TorusGeometry(0.05 - i * 0.002, 0.0112, 8, 18, Math.PI * 1.25), skin); f.position.set(0, 0, -0.035 + i * 0.026); f.rotation.z = -0.35 + i * 0.03; handParts.push(f);
+  }
+  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12), skin); palm.rotation.x = Math.PI / 2; palm.scale.set(1.25, 1, 1); palm.position.set(0.034, -0.032, 0.012); handParts.push(palm);
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.05, 4, 8), skin); thumb.position.set(-0.024, 0.046, -0.04); thumb.rotation.set(Math.PI / 2 - 0.25, 0, 0.35); handParts.push(thumb);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.056, 0.62, 14), cloth); arm.position.set(0.19, -0.2, 0.42); arm.lookAt(new THREE.Vector3(0.034, -0.04, 0.05)); arm.rotateX(Math.PI / 2);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.045, 14), cloth); cuff.position.set(0.07, -0.07, 0.13); cuff.lookAt(new THREE.Vector3(0.034, -0.04, 0.05)); cuff.rotateX(Math.PI / 2);
+  [arm, cuff, ...handParts].forEach(m => { m.renderOrder = 1000; });
+  flashModel.add(mdl, arm, cuff, ...handParts); flashModel.userData.glb = true;
   flashModel.position.set(0.19, -0.18, -0.5); flashModel.scale.setScalar(0.88); flashModel.rotation.set(0.06, 0.4, 0.05);
 }
 (function makeFlashlight() {
@@ -2770,6 +2776,7 @@ function makeCellGoal(s, kind) {
   return c;
 }
 
+const _fw = new THREE.Vector3();
 function updateStalker(dt, t) {
   const s = L.stalker, o = s.obj, def = L.def;
   if (s.grace > 0) s.grace -= dt;
@@ -2807,6 +2814,18 @@ function updateStalker(dt, t) {
   if (s.idle > 0) { s.idle -= dt; speed = 0; }
   if (def.combat && s.state === 'chase' && d < 1.7) speed = 0;
   if (s.notice > 0) { s.notice -= dt; speed = 0; s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 9)); o.aggro = lerp(o.aggro || 0, 1, 1 - Math.exp(-dt * 8)); }
+  { // teror: kilatan senter membuat hantu mengelak, serbuan mendadak, dan menoleh saat berhenti mendengar
+    camera.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1, dv = ((s.x - P.x) * _fw.x + (s.z - P.z) * _fw.z) / (fl * (d || 1));
+    const lit = P.flashOn && P.battery > 0 && los && d < 13 && dv > 0.93;
+    o.flinch = damp(o.flinch || 0, lit ? 1 : 0, lit ? 10 : 3, dt);
+    if (s.state === 'chase') {
+      s.surgeT = (s.surgeT === undefined ? rand(1, 2.5) : s.surgeT) - dt; if (s.surgeT <= 0) { s.surge = 0.55; s.surgeT = rand(2, 4); }
+      s.surge = Math.max(0, (s.surge || 0) - dt);
+      speed *= 1 + (s.surge > 0 ? 0.32 : 0) + (dv < 0.2 && d > 5 ? 0.1 : 0) - (dv > 0.6 && d > 7 ? 0.1 : 0);
+    }
+    speed *= 1 - 0.22 * o.flinch;
+    o.curi = damp(o.curi || 0, (s.state !== 'chase' && s.idle > 0.25) ? 1 : 0, 4, dt);
+  }
   s.v = damp(s.v || 0, speed, speed > (s.v || 0) ? 4.5 : 8, dt); if (s.v < 0.02 && speed === 0) s.v = 0;
 
   // gerak
