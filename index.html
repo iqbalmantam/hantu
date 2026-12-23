@@ -1332,7 +1332,9 @@ function buildPrajuritGLB() {
     m.roughness = 0.85; m.metalness = 0; m.side = THREE.DoubleSide;
     m.emissive.setHex(0x3a2420); m.emissiveMap = m.map; m.emissiveIntensity = 0.55;
   });
-  mdl.traverse(o => { if (o.isMesh) addRim(o.material, 0xff3a1c, 0.5); });
+  const GU = { uG: { value: 0 }, uV: { value: 0 }, uT: { value: 0 }, uB: { value: 0 } };
+  const GC = { kind: 'prajurit', gait: { up: 'y', side: 'z', fwd: 'x', sideW: 0.04, foot: -0.5, hip: -0.02, top: 0.5, legAmp: 0.13, lift: 0.07, twist: 0.1, armX: 0.14, armY0: -0.3, armY1: 0.28, armAmp: 0.09, armIdle: 0.012, breath: 0.008, sway: 0.008 } };
+  mdl.traverse(o => { if (o.isMesh) { addRim(o.material, 0xff3a1c, 0.5); addGait(o.material, GU, GC); } });
   const glow = glowSprite(0xff2a1a, 0.38, 2.12, 0.24, 0.28); pivot.add(glow);
   const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, atk: null, atkK: 0, hitFlash: 0 };
   const ease = k => k * k * (3 - 2 * k);
@@ -1349,6 +1351,7 @@ function buildPrajuritGLB() {
     S.rz = damp(S.rz, Math.sin(t * 38) * 0.035 * FL + CU * 0.12 + ph * 0.05 * V + Math.sin(t * 0.7 + seed) * 0.015 * (1 - V) + bank, k, dt);
     S.ry = damp(S.ry, CU * Math.sin(t * 1.1 + seed) * 0.3 + (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
     S.py = damp(S.py, Math.abs(ph) * 0.07 * V + Math.sin(t * 1.4 + seed) * 0.012 * (1 - V), 16, dt);
+    GU.uG.value = G; GU.uV.value = V; GU.uT.value = t;
     let rx = S.rx, py = S.py, rz = S.rz, ry = S.ry;
     let gl = 0;
     if (obj.atk === 'windup') { rx = lerp(rx, -0.4, ease(K)); py += K * 0.2; rz += Math.sin(t * 42) * 0.025 * K; ry = 0; gl = K * 0.5; }
