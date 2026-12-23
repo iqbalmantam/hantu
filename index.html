@@ -1753,8 +1753,12 @@ function upgradeFlashlight() {
     o.material = new THREE.MeshMatcapMaterial({ matcap: mc, map: src.map || null, color: 0xffffff, depthTest: false, fog: false });
     o.renderOrder = 999;
   });
-  flashModel.add(mdl); flashModel.userData.glb = true;
-  flashModel.position.set(0.19, -0.2, -0.42); flashModel.scale.setScalar(0.85); flashModel.rotation.set(0.12, 0.34, 0.04);
+  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0xb08468, depthTest: false, fog: false }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x4a4744, depthTest: false, fog: false });
+  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), skin); fist.scale.set(1, 0.9, 1.35); fist.position.set(0.004, -0.04, 0.03); fist.renderOrder = 998;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.62, 12), cloth); arm.position.set(0.05, -0.17, 0.36); arm.lookAt(new THREE.Vector3(0.004, -0.04, 0.03)); arm.rotateX(Math.PI / 2); arm.renderOrder = 998;
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.05, 12), cloth); cuff.position.set(0.012, -0.065, 0.1); cuff.lookAt(new THREE.Vector3(0.004, -0.04, 0.03)); cuff.rotateX(Math.PI / 2); cuff.renderOrder = 998;
+  flashModel.add(arm, cuff, fist, mdl); flashModel.userData.glb = true;
+  flashModel.position.set(0.19, -0.17, -0.44); flashModel.scale.setScalar(0.9); flashModel.rotation.set(0.1, 0.36, 0.03);
 }
 (function makeFlashlight() {
   flashlight = new THREE.SpotLight(0xfff0d2, 70, 28, Math.PI / 5.8, 0.7, 1.3);
@@ -2399,8 +2403,8 @@ function updatePlayer(dt, t) {
   const eye = 1.65 - 0.62 * P.crouchT + bobY;
   camera.position.set(P.x + (Math.random() - 0.5) * P.shake * 0.08, eye + (Math.random() - 0.5) * P.shake * 0.08, P.z + (Math.random() - 0.5) * P.shake * 0.08);
   camera.rotation.z = moving ? Math.sin(P.bob * 0.5) * 0.004 : 0;
-  flashModel.position.y = -0.185 + (moving ? Math.sin(P.bob * 2) * 0.006 : 0) - P.crouchT * 0.01;
-  flashModel.position.x = 0.205 + (moving ? Math.cos(P.bob) * 0.006 : 0);
+  flashModel.position.y = -0.155 + (moving ? Math.sin(P.bob * 2) * 0.006 : 0) - P.crouchT * 0.01;
+  flashModel.position.x = 0.21 + (moving ? Math.cos(P.bob) * 0.006 : 0);
 
   // baterai dan senter
   if (P.flashOn && P.battery > 0) {
@@ -2655,6 +2659,19 @@ function updateCombat(dt, t) {
   WP.cool -= dt; if (WP.has) WP.draw = Math.min(1, WP.draw + dt * 2.2);
   if (WP.t >= 0) { WP.t += dt; if (!WP.hit && WP.t >= 0.22) { WP.hit = true; kerisHit(); } if (WP.t >= 0.56) WP.t = -1; }
   if (!WP.has && s.grace < 5) s.grace = 5;
+  if (!WP.has && !s.dead) { // sebelum keris: hantu mengawasi, menggeram, lalu menyerbu sekali dan lenyap
+    s.warnCD = (s.warnCD || 0) - dt; const dd = Math.hypot(P.x - s.x, P.z - s.z);
+    if (dd < 10) { s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 3.2)); s.obj.aggro = lerp(s.obj.aggro || 0, 0.7, 1 - Math.exp(-dt * 2)); }
+    if (dd < 7 && !s.growled) { s.growled = true; sfxGhostRoar('prajurit', s.x, s.z); P.shake = Math.max(P.shake, 0.4); L.flickT = 0.8; }
+    if (dd > 12) s.growled = false;
+    if (dd < 3.3 && s.warnCD <= 0) {
+      s.warnCD = 16; sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); L.flickT = 1.2;
+      hurtPlayer(Math.max(1, Math.min(14, P.hp - 35)));
+      const far = L.info.floors.map(([cx, cz]) => [cellX(cx), cellZ(cz)]).filter(([x, z]) => Math.hypot(x - P.x, z - P.z) > 14);
+      if (far.length) { const [fx, fz] = pick(far); s.x = fx; s.z = fz; s.path = []; s.growled = false; }
+      say('Ia menerjang, lalu lenyap ke dalam gelap. Kau butuh pusaka untuk melawannya.', 5);
+    }
+  }
   if (L.senseT > 0) {
     L.senseT -= dt;
     if (L.senseT <= 0 && !s.dead) { s.grace = 0; s.state = 'chase'; s.chaseT = 9; s.path = []; s.lastX = P.x; s.lastZ = P.z; sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); L.flickT = 1.4; P.shake = Math.max(P.shake, 0.7); say('Ia merasakan keris itu. Bersiaplah.', 4.5); }
@@ -2786,6 +2803,7 @@ function updateStalker(dt, t) {
   if (def.combat && s.state === 'chase') s.idle = 0;
   if (s.idle > 0) { s.idle -= dt; speed = 0; }
   if (def.combat && s.state === 'chase' && d < 1.7) speed = 0;
+  if (s.notice > 0) { s.notice -= dt; speed = 0; s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 9)); o.aggro = lerp(o.aggro || 0, 1, 1 - Math.exp(-dt * 8)); }
   s.v = damp(s.v || 0, speed, speed > (s.v || 0) ? 4.5 : 8, dt); if (s.v < 0.02 && speed === 0) s.v = 0;
 
   // gerak
@@ -2833,7 +2851,7 @@ function updateStalker(dt, t) {
 
   // suara pengejar
   if (AU.ctx && audioOK()) {
-    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { s.stepT -= dt; if (s.stepT <= 0) { stepSound(L.def.surface, def.stalker === 'prajurit' ? 2.1 : 1.5, makePanner(s.x, 0.1, s.z, 0.25)); s.stepT = s.state === 'chase' ? 0.36 : 0.62; } }
+    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { const sn = Math.floor((o.gait || 0) / Math.PI); if (sn !== s.lastStep) { s.lastStep = sn; if (s.v > 0.35) stepSound(L.def.surface, (def.stalker === 'prajurit' ? 2.1 : 1.5) * clamp(s.v / 2.4, 0.5, 1.3), makePanner(s.x, 0.1, s.z, 0.25)); } }
     if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && d < 11) { s.breathT -= dt; if (s.breathT <= 0) { N({ dur: 1.1, type: 'bandpass', freq: 420, freqEnd: 260, q: 2, vol: 0.18, attack: 0.4, dest: makePanner(s.x, 1.9, s.z, 0.2) }); s.breathT = rand(2.2, 3.4); } }
     if (def.stalker === 'kunti') {
       s.laughT -= dt;
@@ -2855,7 +2873,7 @@ function updateStalker(dt, t) {
   return d;
 }
 function onChaseStart() {
-  const k = L.def.stalker;
+  const k = L.def.stalker; if (!L.def.combat) L.stalker.notice = 0.4;
   if (AU.ctx) { sfxSting(); sfxGhostRoar(k, L.stalker.x, L.stalker.z); }
   P.shake = Math.max(P.shake, 0.6); flashScreen(0.22, 100);
   if (!L.chasedOnce) {
