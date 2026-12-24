@@ -3472,6 +3472,8 @@ function ensureFS() {
     Promise.resolve(p).then(lockLandscape, lockLandscape);
   } else lockLandscape();
 }
+// browser melarang kunci landscape tanpa sentuhan pengguna: sentuhan pertama di mana saja (menu) langsung layar penuh + landscape
+if (IS_TOUCH) { const first = () => { removeEventListener('pointerup', first, true); ensureFS(); }; addEventListener('pointerup', first, true); }
 addEventListener('resize', checkOrientation);
 addEventListener('orientationchange', checkOrientation);
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
