@@ -1430,7 +1430,7 @@ function buildKuntiGLB() {
   mdl.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material = o.material.clone();
-    m.roughness = 0.9; m.metalness = 0; m.emissive.setHex(0x2a2622); m.emissiveMap = m.map; m.emissiveIntensity = 0.4; m.side = THREE.DoubleSide;
+    m.roughness = 0.9; m.metalness = 0; m.emissive.setHex(0x2a2622); m.emissiveMap = m.map; m.emissiveIntensity = 0.12; m.color.multiplyScalar(0.62); m.side = THREE.DoubleSide; if (m.map) m.map.anisotropy = 8;
     m.onBeforeCompile = sh => {
       sh.uniforms.uT = U.uT; sh.uniforms.uA = U.uA;
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uT; uniform float uA;\nvoid main() {')
@@ -1461,8 +1461,8 @@ function buildKuntiGLB() {
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py;
     glow.material.opacity = (0.3 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
-  mdl.traverse(o => { if (o.isMesh) addRim(o.material, 0xaac4ff, 0.5); });
-  addAura(obj, g, { mist: 0x9fb2c8, ember: 0xffffff, embers: 0, rim: 0.55 });
+  mdl.traverse(o => { if (o.isMesh) addRim(o.material, 0xaac4ff, 0.22); });
+  addAura(obj, g, { mist: 0x9fb2c8, ember: 0xffffff, embers: 0, rim: 0.28 });
   return finishGhost(obj);
 }
 
@@ -1911,8 +1911,9 @@ function upgradeFlashlight() {
   });
   const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2e2724, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
   const handParts = [];
-  for (let i = 0; i < 4; i++) { // empat jari melingkari badan senter
-    const f = new THREE.Mesh(new THREE.TorusGeometry(0.046 - i * 0.003 + (i === 3 ? -0.004 : 0), 0.0165, 8, 18, Math.PI * (0.95 - i * 0.03)), skin); f.position.set(0, 0, -0.04 + i * 0.03); f.rotation.z = -0.2 + i * 0.1; f.rotation.y = (i - 1.5) * 0.05; handParts.push(f);
+  { // jari: satu pita sarung tangan lebar melingkari badan senter + tonjolan buku jari
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.034, 10, 20, Math.PI * 0.95), skin); band.scale.z = 0.62; band.position.set(0, 0, -0.005); band.rotation.z = -0.2; handParts.push(band);
+    for (let i = 0; i < 4; i++) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), skin); kn.position.set(0.012 + Math.sin(i * 0.2) * 0.004, 0.058, -0.052 + i * 0.034); handParts.push(kn); }
   }
   const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12), skin); palm.rotation.x = Math.PI / 2; palm.scale.set(1.25, 1, 1); palm.position.set(0.034, -0.032, 0.012); handParts.push(palm);
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.05, 4, 8), skin); thumb.position.set(-0.024, 0.046, -0.04); thumb.rotation.set(Math.PI / 2 - 0.25, 0, 0.35); handParts.push(thumb);
