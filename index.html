@@ -703,6 +703,31 @@ function sfxGhostRoar(kind, x, z) {
     T({ freq: 1800, freqEnd: 400, type: 'square', dur: 0.4, vol: 0.05, dest: p });
   }
 }
+// suara hantu saat menampakkan diri ('appear') dan saat menyerbu ('rush'): erangan, tawa, bisikan, geraman per jenis
+function sfxGhostVoice(kind, x, z, phase) {
+  if (!audioOK()) return;
+  const p = makePanner(x, 1.6, z, 0.7), up = phase === 'appear';
+  // gelombang kehadiran: desis naik pelan + dengung rendah
+  if (up) { N({ dur: 1.6, type: 'bandpass', freq: 600, freqEnd: 3200, q: 1.5, vol: 0.2, attack: 1.1, dest: p }); T({ freq: 48, freqEnd: 41, dur: 2.2, vol: 0.5, attack: 0.9, dest: p }); }
+  if (kind === 'kunti') {
+    if (up) { sfxWhisper(p, 2.4); T({ freq: 330, freqEnd: 392, type: 'sawtooth', dur: 2.6, vol: 0.07, attack: 0.9, vib: [5, 9], filter: ['bandpass', 1100, 5], delay: 0.5, dest: p }); T({ freq: 349, freqEnd: 415, type: 'sawtooth', dur: 2.6, vol: 0.06, attack: 0.9, vib: [4.6, 9], filter: ['bandpass', 1300, 5], delay: 0.5, dest: p }); }
+    else { sfxKuntiLaugh(p, true); T({ freq: 900, freqEnd: 2600, type: 'sawtooth', dur: 1.4, vol: 0.22, attack: 0.05, vib: [16, 120], filter: ['bandpass', 2200, 2], delay: 0.3, dest: p }); }
+  } else if (kind === 'pocong') {
+    for (let i = 0; i < (up ? 2 : 3); i++) T({ freq: 95 - i * 6, freqEnd: 52, type: 'sawtooth', dur: 1.7, vol: 0.34, attack: 0.35, vib: [3.2, 7], filter: ['bandpass', 520 + i * 160, 3], delay: i * 1.1, dest: p });
+    N({ dur: 1.4, type: 'bandpass', freq: 1800, freqEnd: 700, q: 3, vol: 0.07, attack: 0.5, delay: 0.2, dest: p });
+    if (!up) { sfxHop(p); N({ dur: 0.6, type: 'highpass', freq: 3500, vol: 0.08, dest: p }); }
+  } else if (kind === 'smily') {
+    for (let i = 0; i < (up ? 4 : 6); i++) T({ freq: 880 + (i % 2) * 140, freqEnd: 740 + (i % 3) * 60, type: 'triangle', dur: 0.14, vol: 0.2, vib: [30, 30], filter: ['bandpass', 1500, 3], delay: i * 0.19, dest: p });
+    T({ freq: 62, freqEnd: 48, type: 'sawtooth', dur: 1.6, vol: 0.3, attack: 0.3, vib: [24, 5], filter: ['lowpass', 360, 3], delay: 0.6, dest: p });
+  } else if (kind === 'makhluk' || kind === 'prajurit') {
+    T({ freq: 58, freqEnd: 36, type: 'sawtooth', dur: up ? 1.8 : 2.2, vol: 0.5, attack: 0.1, vib: [26, 9], filter: ['lowpass', 380, 3], dest: p });
+    N({ dur: 1.6, type: 'bandpass', freq: 1400, freqEnd: 350, q: 2.5, vol: 0.2, attack: 0.15, dest: p });
+    if (!up) { T({ freq: 180, freqEnd: 70, type: 'square', dur: 0.9, vol: 0.1, vib: [40, 20], filter: ['lowpass', 700, 2], delay: 0.2, dest: p }); N({ dur: 0.5, type: 'highpass', freq: 3500, vol: 0.12, attack: 0.1, delay: 0.1, dest: p }); }
+  } else { // perawat: dengung lullaby sumbang + napas berat
+    [392, 370, 311, 330].forEach((f, i) => T({ freq: f, type: 'triangle', dur: 0.95, vol: 0.09, attack: 0.25, vib: [5.5, 6], filter: ['lowpass', 1400, 1], delay: i * 0.85, dest: p }));
+    sfxBreath(p);
+  }
+}
 function sfxBreath(p) {
   N({ dur: 1.4, type: 'bandpass', freq: 650, freqEnd: 380, q: 1.2, vol: 0.28, attack: 0.55, dest: p });
   N({ dur: 1.6, type: 'bandpass', freq: 480, freqEnd: 820, q: 1.2, vol: 0.24, attack: 0.5, delay: 1.7, dest: p });
@@ -3084,6 +3109,7 @@ function trySpawnApparition(mode = 'front') {
     setTension(0.5); P.tensT = 2;
   } else {
     obj.setFade(0.01); sfxSting(); flashScreen(0.28, 120); setTension(0.7); P.tensT = 2;
+    sfxGhostVoice(obj.kind, x, z, mode === 'close' ? 'rush' : 'appear');
     if (mode === 'close') sfxGhostRoar(obj.kind, x, z);
     else if (!L.firstApp) { L.firstApp = true; L.timers.push(setTimeout(() => say('Tadi ada orang di sana. Atau tidak?', 3.5), 1500)); }
   }
@@ -3093,6 +3119,7 @@ function updateApparition(dt, t) {
   const a = L.app;
   if (!a.active) { a.cool -= dt; return; }
   a.t += dt; const o = a.obj;
+  if (a.fade > 0.5 && !a.rush && AU.ctx && (a.vt = (a.vt || 0) - dt) <= 0) { a.vt = rand(1.1, 1.9); sfxWhisper(makePanner(a.x, 1.5, a.z, 0.5), 1.2); }
   camera.getWorldDirection(fwd);
   const gx = a.x - P.x, gz = a.z - P.z, d = Math.hypot(gx, gz) || 0.01;
   const dot = (gx * fwd.x + gz * fwd.z) / (d * (Math.hypot(fwd.x, fwd.z) || 1));
@@ -3100,13 +3127,13 @@ function updateApparition(dt, t) {
   if (a.mode === 'behind') {
     if (!a.shown && dot > 0.8) {
       a.shown = true; a.t = 0; a.fade = 1; a.rush = true; o.aggro = 1;
-      sfxSting(); sfxBoom(); sfxGhostRoar(o.kind, a.x, a.z); flashScreen(0.4, 110);
+      sfxSting(); sfxBoom(); sfxGhostRoar(o.kind, a.x, a.z); sfxGhostVoice(o.kind, a.x, a.z, 'rush'); flashScreen(0.4, 110);
       P.shake = Math.max(P.shake, 0.9); P.scare = Math.max(P.scare, 0.5); setTension(1); P.tensT = 2;
     }
     vanish = a.shown ? (a.t > 0.9 || d < 1.6) : a.t > 9;
   } else {
     if (dot > 0.9) a.seen += dt;
-    if (!a.rush && a.seen > 0.45) { a.rush = true; o.aggro = 1; sfxGhostRoar(o.kind, a.x, a.z); P.shake = Math.max(P.shake, 0.5); setTension(1); P.tensT = 2; }
+    if (!a.rush && a.seen > 0.45) { a.rush = true; o.aggro = 1; sfxGhostRoar(o.kind, a.x, a.z); sfxGhostVoice(o.kind, a.x, a.z, 'rush'); P.shake = Math.max(P.shake, 0.5); setTension(1); P.tensT = 2; }
     vanish = a.t > 6 || d < 1.8 || (!a.rush && a.t > 3.8);
   }
   if (a.rush && a.fade > 0.5 && !vanish) {
