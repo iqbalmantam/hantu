@@ -445,10 +445,11 @@ function audioInit() {
   if (!Ctx) return;
   const ctx = AU.ctx = new Ctx();
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -16; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.28;
+  comp.threshold.value = -22; comp.ratio.value = 8; comp.attack.value = 0.004; comp.release.value = 0.28;
   AU.master = ctx.createGain(); AU.master.gain.value = AU.muted ? 0 : AU.vol;
-  AU.master.connect(comp); comp.connect(ctx.destination);
-  AU.musicBus = ctx.createGain(); AU.musicBus.gain.value = 0.6; AU.musicBus.connect(AU.master);
+  const mk = ctx.createGain(); mk.gain.value = 1.9; const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+  AU.master.connect(comp); comp.connect(mk); mk.connect(lim); lim.connect(ctx.destination);
+  AU.musicBus = ctx.createGain(); AU.musicBus.gain.value = 0.9; AU.musicBus.connect(AU.master);
   AU.sfxBus = ctx.createGain(); AU.sfxBus.gain.value = 1; AU.sfxBus.connect(AU.master);
   const conv = ctx.createConvolver(); conv.buffer = makeImpulse(ctx, 3.2, 2.4);
   const revOut = ctx.createGain(); revOut.gain.value = 0.6; conv.connect(revOut); revOut.connect(AU.master);
@@ -755,7 +756,7 @@ function sfxGhostDie(x, z) { const p = makePanner(x, 1.7, z, 0.9);
 function sfxChainBreak() { for (let i = 0; i < 7; i++) { N({ dur: 0.12, type: 'highpass', freq: 3000 + i * 300, vol: 0.4, delay: i * 0.07 }); T({ freq: 1300 + i * 170, dur: 0.35, vol: 0.12, delay: i * 0.07, rev: 0.4 }); }
   T({ freq: 520, freqEnd: 410, type: 'triangle', dur: 0.8, vol: 0.3, delay: 0.5, rev: 0.6 }); N({ dur: 0.2, type: 'lowpass', freq: 400, vol: 0.5, delay: 0.52 }); }
 function sfxKerisDraw() { N({ dur: 0.7, type: 'highpass', freq: 2000, freqEnd: 7000, vol: 0.3, attack: 0.25 }); T({ freq: 2400, freqEnd: 3300, dur: 1.3, vol: 0.14, rev: 0.6, attack: 0.05 }); T({ freq: 150, freqEnd: 100, dur: 0.7, vol: 0.22 }); }
-function duckMusic(k) { if (AU.musicBus && AU.ctx) AU.musicBus.gain.setTargetAtTime(0.6 * (1 - k * 0.8), AU.ctx.currentTime, 0.7); }
+function duckMusic(k) { if (AU.musicBus && AU.ctx) AU.musicBus.gain.setTargetAtTime(0.9 * (1 - k * 0.8), AU.ctx.currentTime, 0.7); }
 
 // ---------------- musik latar ----------------
 function stopBGM() {
@@ -771,7 +772,7 @@ function startBGM(theme) {
   if (!AU.ctx) return;
   stopBGM();
   const c = AU.ctx, t = c.currentTime;
-  const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(1, t + 5); AU.musicBus.gain.setTargetAtTime(0.6, t, 0.1);
+  const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(1, t + 5); AU.musicBus.gain.setTargetAtTime(0.9, t, 0.1);
   bus.connect(AU.musicBus);
   const rs = c.createGain(); rs.gain.value = 0.45; bus.connect(rs); rs.connect(AU.revIn);
   const nodes = [], timers = [];
@@ -783,13 +784,13 @@ function startBGM(theme) {
   };
 
   // dengung dasar
-  const droneG = c.createGain(); droneG.gain.value = 0.26;
-  const df = c.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 150; df.Q.value = 3;
+  const droneG = c.createGain(); droneG.gain.value = 0.3;
+  const df = c.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 420; df.Q.value = 2.5;
   [[base, 'sawtooth', 0], [base * 1.009, 'sawtooth', 0], [base / 2, 'sine', 0], [base * 1.5, 'triangle', 4]].forEach(([f, ty, det]) => {
     const o = keep(c.createOscillator()); o.type = ty; o.frequency.value = f; o.detune.value = det; o.connect(df); o.start();
   });
   df.connect(droneG); droneG.connect(bus);
-  lfo(0.06, 70, df.frequency);
+  lfo(0.06, 160, df.frequency);
 
   // lapisan ketegangan (naik saat hantu mendekat)
   const tg = AU.tension = c.createGain(); tg.gain.value = 0;
@@ -828,6 +829,22 @@ function startBGM(theme) {
     [1, 1.0595, 1.4983, 1.7818].forEach(m => T({ freq: f * m, dur: 11, attack: 5, vol: 0.022, type: 'triangle', dest: bus, rev: 0.7 }));
   }, 20, 34);
 
+  // paduan senar sumbang yang terdengar di speaker HP: klaster setengah nada dengan tremolo dan sapuan filter
+  { const pg = c.createGain(); pg.gain.value = 0.05; const pf = c.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 900; pf.Q.value = 1.5;
+    const tr = c.createGain(); tr.gain.value = 0.7; pf.connect(tr); tr.connect(pg); pg.connect(bus);
+    const f0 = base * 4;
+    [1, 1.0595, 1.1892, 1.5, 2].forEach((m, i) => { const o = keep(c.createOscillator()); o.type = 'sawtooth'; o.frequency.value = f0 * m; o.detune.value = (i - 2) * 6; o.connect(pf); o.start(); });
+    lfo(5.2, 0.3, tr.gain); lfo(0.05, 500, pf.frequency); lfo(0.031, 0.025, pg.gain); }
+  // detak jantung pelan
+  later(() => { const v = 0.12; T({ freq: 85, freqEnd: 45, dur: 0.22, vol: v, dest: bus }); T({ freq: 210, freqEnd: 120, dur: 0.1, vol: v * 0.4, dest: bus }); T({ freq: 75, freqEnd: 42, dur: 0.24, vol: v * 0.8, delay: 0.24, dest: bus }); T({ freq: 190, freqEnd: 110, dur: 0.1, vol: v * 0.3, delay: 0.24, dest: bus }); }, 1.0, 1.25);
+  // kotak musik sumbang
+  later(() => {
+    const sc = [0, 2, 3, 7, 8, 12], f = 523.25 * (theme === 'makam' ? 0.84 : 1), n = 6 + Math.floor(Math.random() * 4); let k = 3;
+    for (let i = 0; i < n; i++) { k = clamp(k + pick([-2, -1, 1, 1, 2]), 0, sc.length - 1); const fr = f * Math.pow(2, sc[k] / 12) * (1 + (Math.random() - 0.5) * 0.02);
+      T({ freq: fr, type: 'sine', dur: 1.3, vol: 0.06, attack: 0.004, delay: i * 0.46 * (1 + i * 0.03), dest: bus, rev: 0.8 }); T({ freq: fr * 2.76, type: 'sine', dur: 0.4, vol: 0.015, attack: 0.004, delay: i * 0.46 * (1 + i * 0.03), dest: bus, rev: 0.6 }); }
+  }, 20, 38);
+  // jeritan senar naik pelan
+  later(() => { const f = 1180 + Math.random() * 300; T({ freq: f, freqEnd: f * 1.06, type: 'sawtooth', dur: 5, attack: 3, vol: 0.03, vib: [6, f * 0.01], filter: ['bandpass', 2000, 3], dest: bus, rev: 0.9 }); N({ dur: 5, type: 'bandpass', freq: 800, freqEnd: 3500, q: 1.2, vol: 0.05, attack: 3.5, dest: bus, rev: 0.7 }); }, 30, 55);
   if (theme === 'rumah') {
     later(() => { const p = makePanner(rand(-20, 20), 1.6, rand(-20, 20)); N({ dur: 1.1, type: 'bandpass', freq: 300, freqEnd: 700, q: 4, vol: 0.12, attack: 0.3, dest: p }); T({ freq: 90, freqEnd: 60, dur: 0.5, vol: 0.12, dest: p }); }, 7, 15);
     later(() => sfxDogHowl(makePanner(rand(-60, 60), 2, rand(-60, 60), 0.6)), 35, 70);
@@ -1936,15 +1953,16 @@ function upgradeFlashlight() {
     o.material = new THREE.MeshMatcapMaterial({ matcap: mc, map: src.map || null, color: 0xffffff, depthTest: false, fog: false, transparent: true });
     o.renderOrder = 999;
   });
-  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x5a4c44, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
+  const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x3a312d, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
   const handParts = [];
   { // jari: tiap jari tiga ruas kapsul yang melingkari badan senter, ada celah antar jari
-    const R = 0.052, fz = [-0.05, -0.016, 0.018, 0.052], fl = [0.046, 0.05, 0.046, 0.038];
-    for (let i = 0; i < 4; i++) [0.16, 0.45, 0.74].forEach((th0, j) => {
-      const th = th0 * Math.PI + i * 0.015;
-      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0138 - i * 0.0004, fl[i] * 0.62, 4, 8), skin);
+    const R = 0.054, fz = [-0.052, -0.016, 0.02, 0.055];
+    for (let i = 0; i < 4; i++) [0.1, 0.3, 0.5, 0.7].forEach(th0 => {
+      const th = th0 * Math.PI + i * 0.012;
+      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0178 - i * 0.0006, 0.026, 4, 10), skin);
       seg.position.set(Math.cos(th) * R, Math.sin(th) * R, fz[i]); seg.rotation.z = th; handParts.push(seg);
     });
+    const dors = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), skin); dors.scale.set(0.95, 0.8, 1.45); dors.position.set(0.045, -0.012, 0.075); handParts.push(dors);
   }
   const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12), skin); palm.rotation.x = Math.PI / 2; palm.scale.set(1.25, 1, 1); palm.position.set(0.034, -0.032, 0.012); handParts.push(palm);
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0145, 0.06, 4, 8), skin); thumb.position.set(-0.012, 0.058, -0.052); thumb.rotation.set(Math.PI / 2 - 0.12, 0.08, 0); handParts.push(thumb);
@@ -1952,7 +1970,7 @@ function upgradeFlashlight() {
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.045, 14), cloth); cuff.position.set(0.07, -0.07, 0.13); cuff.lookAt(new THREE.Vector3(0.034, -0.04, 0.05)); cuff.rotateX(Math.PI / 2);
   [arm, cuff, ...handParts].forEach(m => { m.renderOrder = 1000; });
   flashModel.add(mdl, arm, cuff, ...handParts); flashModel.userData.glb = true;
-  flashModel.position.set(0.19, -0.18, -0.5); flashModel.scale.setScalar(0.88); flashModel.rotation.set(0.06, 0.4, 0.05);
+  flashModel.position.set(0.15, -0.24, -0.46); flashModel.scale.setScalar(1.1); flashModel.rotation.set(0.5, 0.3, 0.12);
 }
 (function makeFlashlight() {
   flashlight = new THREE.SpotLight(0xfff0d2, 70, 28, Math.PI / 5.8, 0.7, 1.3);
@@ -2601,8 +2619,8 @@ function updatePlayer(dt, t) {
   const eye = 1.65 - 0.62 * P.crouchT + bobY;
   camera.position.set(P.x + (Math.random() - 0.5) * P.shake * 0.08, eye + (Math.random() - 0.5) * P.shake * 0.08, P.z + (Math.random() - 0.5) * P.shake * 0.08);
   camera.rotation.z = moving ? Math.sin(P.bob * 0.5) * 0.004 : 0;
-  flashModel.position.y = -0.16 + (moving ? Math.sin(P.bob * 2) * 0.006 : 0) - P.crouchT * 0.01;
-  flashModel.position.x = 0.21 + (moving ? Math.cos(P.bob) * 0.006 : 0);
+  flashModel.position.y = -0.24 + (moving ? Math.sin(P.bob * 2) * 0.006 : 0) - P.crouchT * 0.01;
+  flashModel.position.x = 0.15 + (moving ? Math.cos(P.bob) * 0.006 : 0);
 
   // baterai dan senter
   if (P.flashOn && P.battery > 0) {
