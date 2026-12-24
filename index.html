@@ -570,6 +570,32 @@ function stepSound(surface, k, dest, rev = 0.18) {
     N({ dur: 0.1, type: 'bandpass', freq: 2600, q: 0.8, vol: 0.05 * k, dest, rev: 0.05 });
   }
 }
+// langkah hantu: berlapis per jenis, gema panjang, makin dekat makin berat
+function ghostStep(kind, k, dest, d) {
+  const near = clamp(1 - d / 14, 0, 1), v = k * (0.8 + near * 0.7), L1 = Math.random();
+  if (kind === 'prajurit') {
+    N({ dur: 0.22, type: 'lowpass', freq: 190, vol: 0.55 * v, dest, rev: 0.5 });
+    T({ freq: 62 + L1 * 8, freqEnd: 30, dur: 0.5, vol: 0.55 * v, dest, rev: 0.45 });
+    N({ dur: 0.16, type: 'bandpass', freq: 700 + L1 * 300, q: 1.4, vol: 0.16 * v, delay: 0.03, dest, rev: 0.5 });
+    if (L1 < 0.55) T({ freq: 330 + L1 * 200, freqEnd: 210, dur: 0.28, type: 'sawtooth', vol: 0.035 * v, filter: ['bandpass', 900, 8], delay: 0.05, dest, rev: 0.6 });
+    N({ dur: 0.38, type: 'bandpass', freq: 3200, freqEnd: 1400, q: 1.2, vol: 0.05 * v, attack: 0.12, delay: 0.12, dest, rev: 0.4 });
+  } else if (kind === 'perawat') {
+    N({ dur: 0.04, type: 'highpass', freq: 2400, vol: 0.3 * v, dest, rev: 0.55 });
+    N({ dur: 0.1, type: 'lowpass', freq: 260, vol: 0.28 * v, dest, rev: 0.5 });
+    N({ dur: 0.04, type: 'highpass', freq: 2100, vol: 0.12 * v, delay: 0.13, dest, rev: 0.7 });
+    N({ dur: 0.3, type: 'bandpass', freq: 5000, freqEnd: 2500, q: 2, vol: 0.035 * v, attack: 0.1, delay: 0.06, dest, rev: 0.4 });
+    if (L1 < 0.3) T({ freq: 1400 + L1 * 800, freqEnd: 1200, dur: 0.5, vol: 0.012 * v, attack: 0.2, vib: [5, 30], dest, rev: 0.7 });
+  } else if (kind === 'makhluk') {
+    for (let i = 0; i < 3; i++) N({ dur: 0.03, type: 'highpass', freq: 3000, vol: 0.18 * v, delay: i * 0.05 + Math.random() * 0.02, dest, rev: 0.4 });
+    N({ dur: 0.2, type: 'lowpass', freq: 140, vol: 0.5 * v, delay: 0.02, dest, rev: 0.5 });
+    T({ freq: 80, freqEnd: 38, dur: 0.4, vol: 0.4 * v, delay: 0.02, dest, rev: 0.4 });
+    N({ dur: 0.25, type: 'bandpass', freq: 500, freqEnd: 250, q: 3, vol: 0.12 * v, delay: 0.08, dest, rev: 0.5 });
+  } else {
+    N({ dur: 0.2, type: 'lowpass', freq: 160, vol: 0.5 * v, dest, rev: 0.5 });
+    N({ dur: 0.18, type: 'bandpass', freq: 1200, freqEnd: 400, q: 1, vol: 0.1 * v, delay: 0.04, dest, rev: 0.5 });
+  }
+  if (d < 11) P.shake = Math.max(P.shake, (11 - d) / 11 * (kind === 'prajurit' || kind === 'makhluk' ? 0.34 : 0.14));
+}
 function doorCreak(opening, dest) {
   T({ freq: opening ? 130 : 220, freqEnd: opening ? 250 : 110, dur: 0.9, type: 'sawtooth', vol: 0.13, attack: 0.12, vib: [9, 8], filter: ['bandpass', 520, 4.5], dest, rev: 0.35 });
   T({ freq: opening ? 197 : 280, freqEnd: opening ? 330 : 160, dur: 0.8, type: 'sawtooth', vol: 0.06, attack: 0.2, vib: [6, 5], filter: ['bandpass', 880, 6], dest, rev: 0.3 });
@@ -1449,12 +1475,14 @@ function buildPrajuritGLB() {
     if (!o.isMesh) return;
     const m = o.material = o.material.clone();
     m.roughness = 0.85; m.metalness = 0; m.side = THREE.DoubleSide;
-    m.emissive.setHex(0x3a2420); m.emissiveMap = m.map; m.emissiveIntensity = 0.55;
+    m.emissive.setHex(0x3a2420); m.emissiveMap = m.map; m.emissiveIntensity = 0.28; if (m.map) m.map.anisotropy = 8;
   });
   const GU = { uG: { value: 0 }, uV: { value: 0 }, uT: { value: 0 }, uB: { value: 0 } };
   const GC = { kind: 'prajurit', gait: { up: 'y', side: 'z', fwd: 'x', sideW: 0.04, foot: -0.5, hip: -0.02, top: 0.5, legAmp: 0.13, lift: 0.07, twist: 0.1, armX: 0.14, armY0: -0.3, armY1: 0.28, armAmp: 0.09, armIdle: 0.012, breath: 0.008, sway: 0.008 } };
-  mdl.traverse(o => { if (o.isMesh) { addRim(o.material, 0xff3a1c, 0.5); if (!RIGGED) addGait(o.material, GU, GC); } });
-  const glow = glowSprite(0xff2a1a, 0.38, 2.12, 0.24, 0.28); pivot.add(glow);
+  mdl.traverse(o => { if (o.isMesh) { addRim(o.material, 0xff3a1c, 0.3); if (!RIGGED) addGait(o.material, GU, GC); } });
+  const glow = glowSprite(0xff2a1a, 0.3, 2.12, 0.24, 0.2); pivot.add(glow);
+  const eyes = [];
+  if (RIGGED && mdl.userData.rb && mdl.userData.rb.head) [-1, 1].forEach(sd => { const e = glowSprite(0xff5a2a, 0.05, 0, 0, 0.9); e.position.set(0.09, 0.02, sd * 0.03); e.material.depthTest = false; e.renderOrder = 5; e.userData.noFade = true; mdl.userData.rb.head.add(e); eyes.push(e); });
   const obj = { kind: 'prajurit', group: g, height: 2.5, walks: true, glow, aggro: 0, tw: 1, twk: 0, tx: 0, atk: null, atkK: 0, hitFlash: 0 };
   const ease = k => k * k * (3 - 2 * k);
   const S = { rx: 0, ry: 0, rz: 0, py: 0 }, seed = Math.random() * 10;
@@ -1480,12 +1508,13 @@ function buildPrajuritGLB() {
     else if (obj.atk === 'stun') { rx = -0.32 + Math.sin(t * 36) * 0.05; rz = Math.sin(t * 31) * 0.1; ry = 0; py -= 0.03; }
     pivot.position.y = py; pivot.rotation.x = rx; pivot.rotation.z = rz; pivot.rotation.y = ry;
     glow.material.opacity = (0.2 + A * 0.35 + gl * 0.6) * (0.8 + 0.2 * Math.sin(t * 8));
+    { const ef = (obj.fadeF === undefined ? 1 : obj.fadeF) * (0.55 + A * 0.45) * (Math.sin(t * 23) > 0.93 ? 0.3 : 1); eyes.forEach(e => { e.material.opacity = ef; e.scale.setScalar(0.028 * (1 + A * 0.5)); }); }
     if (obj.hitFlash > 0) {
       obj.hitFlash = Math.max(0, obj.hitFlash - dt * 5); obj.flashed = true;
       obj.mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0xff4a20); m.emissiveIntensity = 0.55 + obj.hitFlash * 2.6; } });
-    } else if (obj.flashed) { obj.flashed = false; obj.mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0x3a2420); m.emissiveIntensity = 0.55; } }); }
+    } else if (obj.flashed) { obj.flashed = false; obj.mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0x3a2420); m.emissiveIntensity = 0.28; } }); }
   };
-  addAura(obj, g, { mist: 0x6a2a22, ember: 0xff6a30, embers: 14, rim: 0.9 });
+  addAura(obj, g, { mist: 0x6a2a22, ember: 0xff6a30, embers: 14, rim: 0.45 });
   return finishGhost(obj);
 }
 
@@ -1883,7 +1912,7 @@ function upgradeFlashlight() {
   const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2e2724, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
   const handParts = [];
   for (let i = 0; i < 4; i++) { // empat jari melingkari badan senter
-    const f = new THREE.Mesh(new THREE.TorusGeometry(0.05 - i * 0.002, 0.0112, 8, 18, Math.PI * 1.25), skin); f.position.set(0, 0, -0.035 + i * 0.026); f.rotation.z = -0.35 + i * 0.03; handParts.push(f);
+    const f = new THREE.Mesh(new THREE.TorusGeometry(0.046 - i * 0.003 + (i === 3 ? -0.004 : 0), 0.0165, 8, 18, Math.PI * (0.95 - i * 0.03)), skin); f.position.set(0, 0, -0.04 + i * 0.03); f.rotation.z = -0.2 + i * 0.1; f.rotation.y = (i - 1.5) * 0.05; handParts.push(f);
   }
   const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12), skin); palm.rotation.x = Math.PI / 2; palm.scale.set(1.25, 1, 1); palm.position.set(0.034, -0.032, 0.012); handParts.push(palm);
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.05, 4, 8), skin); thumb.position.set(-0.024, 0.046, -0.04); thumb.rotation.set(Math.PI / 2 - 0.25, 0, 0.35); handParts.push(thumb);
@@ -2997,7 +3026,7 @@ function updateStalker(dt, t) {
 
   // suara pengejar
   if (AU.ctx && audioOK()) {
-    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { const sn = Math.floor((o.gait || 0) / Math.PI); if (sn !== s.lastStep) { s.lastStep = sn; if (s.v > 0.35) stepSound(L.def.surface, (def.stalker === 'prajurit' ? 2.1 : 1.5) * clamp(s.v / 2.4, 0.5, 1.3), makePanner(s.x, 0.1, s.z, 0.25)); } }
+    if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { const sn = Math.floor((o.gait || 0) / Math.PI); if (sn !== s.lastStep) { s.lastStep = sn; if (s.v > 0.35) ghostStep(def.stalker === 'bayangan' ? 'pocong' : def.stalker, clamp(s.v / 2.4, 0.5, 1.3), makePanner(s.x, 0.1, s.z, 0.45), Math.hypot(s.x - P.x, s.z - P.z)); } }
     if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && d < 11) { s.breathT -= dt; if (s.breathT <= 0) { N({ dur: 1.1, type: 'bandpass', freq: 420, freqEnd: 260, q: 2, vol: 0.18, attack: 0.4, dest: makePanner(s.x, 1.9, s.z, 0.2) }); s.breathT = rand(2.2, 3.4); } }
     if (def.stalker === 'kunti') {
       s.laughT -= dt;
