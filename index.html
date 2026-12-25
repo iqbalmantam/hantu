@@ -1549,7 +1549,7 @@ function buildPrajuritGLB() {
     S.ry = damp(S.ry, CU * Math.sin(t * 1.1 + seed) * 0.3 + (tw ? obj.tx : Math.sin(t * 0.6 + seed) * 0.05) + ph * 0.06 * V, k, dt);
     S.py = damp(S.py, Math.abs(ph) * 0.07 * V + Math.sin(t * 1.4 + seed) * 0.012 * (1 - V), 16, dt);
     GU.uG.value = G; GU.uV.value = V; GU.uT.value = t;
-    if (RIGGED) { const am = obj.atk === 'windup' ? ease(K) : obj.atk === 'strike' ? 1 - Math.min(1, K * 2.4) : 0; rigPose(mdl, { G, V: obj.atk && obj.atk !== 'recover' ? 0 : V, A, t, fl: FL, cu: CU, seed, atk: am, bank: clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1) }); }
+    if (RIGGED) { const am = obj.atk === 'windup' ? ease(K) : obj.atk === 'strike' ? 1 - Math.min(1, K * 2.4) : 0; rigPose(mdl, { G, V: obj.atk && obj.atk !== 'recover' ? 0 : V, A, t, fl: FL, cu: CU, seed, look: (obj.look || 0) * 1.7, tilt: obj.tilt || 0, atk: am, bank: clamp(-(obj.turn || 0) * 0.04, -0.1, 0.1) }); }
     let rx = S.rx, py = S.py, rz = S.rz, ry = S.ry;
     let gl = 0;
     if (obj.atk === 'windup') { rx = lerp(rx, -0.4, ease(K)); py += K * 0.2; rz += Math.sin(t * 42) * 0.025 * K; ry = 0; gl = K * 0.5; }
@@ -1817,7 +1817,7 @@ function buildGLBGhost(c) {
     S.py = damp(S.py, tpy, 14, dt); S.sy = damp(S.sy, tsy, 22, dt); S.sx = damp(S.sx, tsx, 22, dt);
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py; pivot.scale.set(S.sx, S.sy, S.sx);
     GU.uG.value = G; GU.uV.value = Vm; GU.uT.value = t; GU.uB.value = S.bend = damp(S.bend || 0, obj.hopPh !== undefined ? (obj.hopPh < 0.6 ? 0.025 : -0.03) : 0.0, 10, dt);
-    if (RIGGED) rigPose(mdl, { G, V: Vm, A, t, fl: FL, cu: CU, seed, bend: S.bend * 4, bank });
+    if (RIGGED) rigPose(mdl, { G, V: Vm, A, t, fl: FL, cu: CU, seed, look: (obj.look || 0) * 1.7, tilt: obj.tilt || 0, bend: S.bend * 4, bank });
     glow.material.opacity = (0.22 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   addAura(obj, g, { mist: c.mist, ember: c.ember, embers: c.embers, rim: c.rim });
@@ -3000,12 +3000,20 @@ function makeCellGoal(s, kind) {
 }
 
 const _fw = new THREE.Vector3();
+function lifeHead(s, o, d, dx, dz, los, dt, t) { // kepala hidup: menoleh ke pemain saat dekat, memindai saat berjaga, tersentak acak
+    o.tw = Math.max(0, (o.tw || 0) - dt * 2.2); s.twT = (s.twT === undefined ? rand(2, 5) : s.twT) - dt; if (s.twT <= 0) { s.twT = rand(2.5, 6); o.tw = 1; s.twS = Math.random() < 0.5 ? -1 : 1; }
+    let tl = 0;
+    if (d < 14 && los) { const rel = Math.atan2(Math.sin(Math.atan2(dx, dz) - s.yaw), Math.cos(Math.atan2(dx, dz) - s.yaw)); tl = clamp(rel, -0.9, 0.9) * (s.state === 'chase' ? 1 : 0.7); }
+    else if (s.state !== 'chase') { s.lkT = (s.lkT || 0) - dt; if (s.lkT <= 0) { s.lkT = rand(0.9, 2.2); s.lkG = rand(-0.9, 0.9); } tl = s.lkG || 0; }
+    o.look = damp(o.look || 0, tl + (o.tw || 0) * 0.35 * (s.twS || 1), s.state === 'chase' ? 9 : 4, dt);
+    o.tilt = damp(o.tilt || 0, (s.state === 'chase' ? Math.sin(t * 3.1 + (s.seed || 0)) * 0.08 : 0) + (o.tw || 0) * 0.3 * (s.twS || 1), 8, dt);
+  }
 function updateStalker(dt, t) {
   const s = L.stalker, o = s.obj, def = L.def;
   if (s.grace > 0) s.grace -= dt;
   const dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz);
   const los = hasLOS(s.x, s.z, P.x, P.z);
-  if (def.combat && combatGhost(dt, t, d, los) === 'skip') return d;
+  if (def.combat && combatGhost(dt, t, d, los) === 'skip') { lifeHead(s, o, d, dx, dz, los, dt, t); return d; }
   const sightR = (P.flashOn && P.battery > 0 ? 15 : 7) * (1 - 0.45 * P.crouchT);
   const sensed = (los && d < sightR) || d < P.noise * (los ? 1 : 0.65);
   if (sensed && s.grace <= 0) {
@@ -3049,6 +3057,19 @@ function updateStalker(dt, t) {
     speed *= 1 - 0.22 * o.flinch;
     o.curi = damp(o.curi || 0, (s.state !== 'chase' && s.idle > 0.25) ? 1 : 0, 4, dt);
   }
+  { // kehidupan: langkah tidak rata, tersandung, berhenti menatap sebelum menerkam
+    s.seed = s.seed === undefined ? Math.random() * 6.28 : s.seed;
+    if (speed > 0) speed *= 1 + 0.14 * Math.sin(t * 0.9 + s.seed) + 0.07 * Math.sin(t * 2.7 + s.seed * 2);
+    s.stumbleT = (s.stumbleT === undefined ? rand(5, 10) : s.stumbleT) - dt;
+    if (s.stumbleT <= 0) { s.stumbleT = rand(6, 12); s.stumble = 0.45; o.tw = 1; }
+    if ((s.stumble || 0) > 0) { s.stumble -= dt; speed *= 0.35; }
+    s.stareT = (s.stareT === undefined ? rand(3, 6) : s.stareT) - dt;
+    if (s.state === 'chase' && s.stareT <= 0 && !def.combat) {
+      s.stareT = rand(5, 9);
+      if (los && d > 4 && d < 10 && !(s.stare > 0)) { s.stare = rand(0.6, 1.0); o.tw = 1; if (AU.ctx) sfxGhostVoice(def.stalker === 'bayangan' ? 'pocong' : def.stalker, s.x, s.z, 'idle'); }
+    }
+    if ((s.stare || 0) > 0) { s.stare -= dt; speed = 0; s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 10)); o.aggro = 1; if (s.stare <= 0) s.surge = 0.9; }
+  }
   s.v = damp(s.v || 0, speed, speed > (s.v || 0) ? 4.5 : 8, dt); if (s.v < 0.02 && speed === 0) s.v = 0;
 
   // gerak
@@ -3070,16 +3091,24 @@ function updateStalker(dt, t) {
       }
       const ddx = tx - s.x, ddz = tz - s.z, dd = Math.hypot(ddx, ddz);
       if (dd > 0.05) {
-        const step = Math.min(dd, s.v * k * dt); mx = ddx / dd; mz = ddz / dd; s.x += mx * step; s.z += mz * step; moving = true;
+        const step = Math.min(dd, s.v * k * dt); mx = ddx / dd; mz = ddz / dd; moving = true;
+        // kemudi dengan momentum: arah berbelok halus (tidak patah di sudut sel), tubuh condong saat menikung
+        if (s.hx === undefined) { s.hx = mx; s.hz = mz; }
+        const rt = 1 - Math.exp(-dt * (s.state === 'chase' ? 7 : 4.5)); let hx = s.hx + (mx - s.hx) * rt, hz = s.hz + (mz - s.hz) * rt; const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; s.hx = hx; s.hz = hz;
+        let nx = s.x + hx * step, nz = s.z + hz * step;
+        // meliuk saat mengejar: berkelok ke samping seperti pemangsa yang menguji mangsanya
+        if (s.state === 'chase' && d > 3.5 && !o.floats) { const lat = Math.cos(t * 1.9 + (s.seed || 0)) * 0.55 * Math.min(1, (d - 3.5) / 4) * dt * Math.min(1, s.v); nx += -hz * lat; nz += hx * lat; }
+        if (!blockedAt(nx, nz, 0.3)) { s.x = nx; s.z = nz; } else if (!blockedAt(nx, s.z, 0.3)) s.x = nx; else if (!blockedAt(s.x, nz, 0.3)) s.z = nz; else { s.x += mx * step; s.z += mz * step; s.hx = mx; s.hz = mz; }
       }
-      if (s.path.length && Math.hypot(cellX(s.path[0][0]) - s.x, cellZ(s.path[0][1]) - s.z) < 0.15) s.path.shift();
+      if (s.path.length && Math.hypot(cellX(s.path[0][0]) - s.x, cellZ(s.path[0][1]) - s.z) < (s.path.length > 1 ? 0.5 : 0.15)) s.path.shift();
     }
   }
   s.moving = moving;
   const yaw0 = s.yaw;
-  if (moving) s.yaw = lerpAngle(s.yaw, Math.atan2(mx, mz), 1 - Math.exp(-dt * 6));
+  if (moving) s.yaw = lerpAngle(s.yaw, Math.atan2(s.hx === undefined ? mx : s.hx, s.hz === undefined ? mz : s.hz), 1 - Math.exp(-dt * 6));
   if (s.state === 'chase' && d < 8) s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 7));
   o.turn = damp(o.turn || 0, Math.atan2(Math.sin(s.yaw - yaw0), Math.cos(s.yaw - yaw0)) / Math.max(dt, 1e-3), 7, dt);
+  lifeHead(s, o, d, dx, dz, los, dt, t);
   o.vel = s.v / Math.max(0.1, def.chaseSpeed * 0.8); o.gait = (o.gait || 0) + s.v * dt * 2.6;
   if (o.hops && !moving) { o.hopPh = undefined; o.group.position.y = damp(o.group.position.y, 0, 14, dt); }
   o.group.rotation.y = s.yaw;
