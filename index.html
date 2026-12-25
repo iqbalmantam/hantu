@@ -708,6 +708,14 @@ function sfxGhostRoar(kind, x, z) {
 function sfxGhostVoice(kind, x, z, phase) {
   if (!audioOK()) return;
   const p = makePanner(x, 1.6, z, 0.7), up = phase === 'appear';
+  if (phase === 'idle') { // suara hantu yang lewat/berjaga: pendek, dekat telinga
+    if (kind === 'kunti') { sfxWhisper(p, 1.6); if (Math.random() < 0.5) T({ freq: 520, freqEnd: 440, type: 'sawtooth', dur: 1.8, vol: 0.05, attack: 0.6, vib: [5, 14], filter: ['bandpass', 1000, 5], dest: p, rev: 0.8 }); }
+    else if (kind === 'pocong') T({ freq: 88, freqEnd: 58, type: 'sawtooth', dur: 1.6, vol: 0.3, attack: 0.4, vib: [3, 6], filter: ['bandpass', 540, 3], dest: p, rev: 0.7 });
+    else if (kind === 'smily') for (let i = 0; i < 3; i++) T({ freq: 900 + i * 90, freqEnd: 760, type: 'triangle', dur: 0.14, vol: 0.14, vib: [28, 26], filter: ['bandpass', 1500, 3], delay: i * 0.2, dest: p, rev: 0.7 });
+    else if (kind === 'perawat') { T({ freq: 370, freqEnd: 350, type: 'triangle', dur: 1.5, vol: 0.08, attack: 0.4, vib: [5.5, 6], filter: ['lowpass', 1300, 1], dest: p, rev: 0.8 }); sfxBreath(p); }
+    else { T({ freq: 60, freqEnd: 42, type: 'sawtooth', dur: 1.6, vol: 0.4, attack: 0.3, vib: [24, 8], filter: ['lowpass', 360, 3], dest: p, rev: 0.6 }); N({ dur: 1.3, type: 'bandpass', freq: 1100, freqEnd: 400, q: 2.5, vol: 0.12, attack: 0.3, dest: p, rev: 0.6 }); }
+    return;
+  }
   // gelombang kehadiran: desis naik pelan + dengung rendah
   if (up) { N({ dur: 1.6, type: 'bandpass', freq: 600, freqEnd: 3200, q: 1.5, vol: 0.2, attack: 1.1, dest: p }); T({ freq: 48, freqEnd: 41, dur: 2.2, vol: 0.5, attack: 0.9, dest: p }); }
   if (kind === 'kunti') {
@@ -1112,7 +1120,7 @@ const LEVELS = [
   {
     id: 1, theme: 'rumah', bab: 'Bab 1', name: 'Rumah Warisan', place: 'Rumah tua di ujung Gang Kenanga',
     intro: 'Eyang meninggal dan kunci rumahnya jatuh ke tanganmu. Tiga segel kuning masih menempel di dalam. Jangan sampai lepas.',
-    objective: 'Cari kunci lemari, ambil keris pusaka, kumpulkan 3 segel kuning, lalu keluar lewat pintu depan.',
+    objective: 'Cari kunci lemari, ambil keris pusaka, kumpulkan 3 segel kuning, lalu kalahkan penjaga rumah dan keluar lewat pintu depan.',
     combat: { hp: 180 },
     keyName: 'Segel', keyKind: 'seal', keyPlural: 'segel kuning', unit: 'Segel',
     stalker: 'prajurit', apparitions: ['kunti'], chaseSpeed: 2.75, patrolSpeed: 1.35, wallH: 3.5,
@@ -1955,17 +1963,20 @@ function upgradeFlashlight() {
   });
   const skin = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x3a312d, depthTest: false, fog: false, transparent: true }), cloth = new THREE.MeshMatcapMaterial({ matcap: mc, color: 0x2c2a29, depthTest: false, fog: false, transparent: true });
   const handParts = [];
-  { // jari: tiap jari tiga ruas kapsul yang melingkari badan senter, ada celah antar jari
-    const R = 0.054, fz = [-0.052, -0.016, 0.02, 0.055];
-    for (let i = 0; i < 4; i++) [0.1, 0.3, 0.5, 0.7].forEach(th0 => {
-      const th = th0 * Math.PI + i * 0.012;
-      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0178 - i * 0.0006, 0.026, 4, 10), skin);
-      seg.position.set(Math.cos(th) * R, Math.sin(th) * R, fz[i]); seg.rotation.z = th; handParts.push(seg);
-    });
-    const dors = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), skin); dors.scale.set(0.95, 0.8, 1.45); dors.position.set(0.045, -0.012, 0.075); handParts.push(dors);
-  }
-  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12), skin); palm.rotation.x = Math.PI / 2; palm.scale.set(1.25, 1, 1); palm.position.set(0.034, -0.032, 0.012); handParts.push(palm);
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0145, 0.06, 4, 8), skin); thumb.position.set(-0.012, 0.058, -0.052); thumb.rotation.set(Math.PI / 2 - 0.12, 0.08, 0); handParts.push(thumb);
+  // tangan sarung tangan dirombak: jari = tabung mulus melengkung mengelilingi badan senter, telapak padat, jempol pendek melintang
+  const wrap = (z0, th0, th1, R, rad, dz, tuck) => {
+    const pts = [], n = 9;
+    for (let k = 0; k <= n; k++) { const u = k / n, th = th0 + (th1 - th0) * u, rr = R - tuck * u * u; pts.push(new THREE.Vector3(Math.cos(th) * rr, Math.sin(th) * rr, z0 + dz * u)); }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, rad, 10, false), m = new THREE.Mesh(g, skin);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), skin); tip.position.copy(pts[n]);
+    const root = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), skin); root.position.copy(pts[0]);
+    handParts.push(m, tip, root);
+  };
+  const FR = 0.05, fz = [-0.034, -0.0035, 0.027, 0.0575], fr = [0.0148, 0.0156, 0.0152, 0.0136];
+  for (let i = 0; i < 4; i++) wrap(fz[i], -0.3 * Math.PI, 1.02 * Math.PI + i * 0.03, FR + fr[i] * 0.6, fr[i], 0.004, 0.012);
+  wrap(-0.066, 0.12 * Math.PI, 0.78 * Math.PI, FR + 0.012, 0.0155, 0.006, 0.008); // jempol
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), skin); palm.scale.set(0.85, 0.8, 1.7); palm.position.set(0.055, -0.03, 0.012); handParts.push(palm);
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), skin); heel.scale.set(1, 0.85, 1.2); heel.position.set(0.075, -0.045, 0.085); handParts.push(heel);
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.056, 0.62, 14), cloth); arm.position.set(0.19, -0.2, 0.42); arm.lookAt(new THREE.Vector3(0.034, -0.04, 0.05)); arm.rotateX(Math.PI / 2);
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.045, 14), cloth); cuff.position.set(0.07, -0.07, 0.13); cuff.lookAt(new THREE.Vector3(0.034, -0.04, 0.05)); cuff.rotateX(Math.PI / 2);
   [arm, cuff, ...handParts].forEach(m => { m.renderOrder = 1000; });
@@ -2801,7 +2812,10 @@ function damageGhost(amount, crit) {
 function ghostDie() {
   const s = L.stalker; s.dead = true; s.dying = 1.8; s.respawnT = 26; s.atk = null; s.stun = 0; s.state = 'patrol'; s.path = [];
   hitStop = 0.14; slowT = 0.9; sfxGhostDie(s.x, s.z); P.shake = 1.0; flashScreen(0.35, 200);
-  say('Prajurit itu hancur menjadi abu. Tapi ia pasti kembali.', 5);
+  L.slain = true;
+  if (P.keys >= 3) {
+    s.respawnT = 1e9; L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3; say('Penjaga terakhir hancur menjadi abu. Segel pintu terlepas. Keluarlah sekarang.', 6); setObjective('Keluar lewat pintu depan.');
+  } else say('Prajurit itu hancur menjadi abu. Tapi ia pasti kembali.', 5);
 }
 function ghostRespawn() {
   const s = L.stalker, o = s.obj;
@@ -2928,7 +2942,7 @@ function promptText(it) {
     case 'keris': return 'Ambil Keris Pusaka';
     case 'note': return 'Baca catatan';
     case 'door': return it.obj.open ? 'Tutup pintu' : 'Buka pintu';
-    case 'exit': return P.keys >= 3 ? (L.theme === 'makam' ? 'Buka gerbang' : 'Buka pintu keluar') : `Terkunci. Kurang ${3 - P.keys} ${def.keyPlural}`;
+    case 'exit': return P.keys >= 3 && def.combat && !L.slain ? 'Tersegel. Kalahkan penjaga' : P.keys >= 3 ? (L.theme === 'makam' ? 'Buka gerbang' : 'Buka pintu keluar') : `Terkunci. Kurang ${3 - P.keys} ${def.keyPlural}`;
   }
 }
 function useInteract() {
@@ -2936,7 +2950,9 @@ function useInteract() {
   const def = L.def;
   if (it.kind === 'key') {
     const k = it.obj; k.taken = true; k.g.visible = false; P.keys++; sfxKey(); updateHUD(true);
-    if (P.keys >= 3) {
+    if (P.keys >= 3 && def.combat && !L.slain) {
+      say(`Ketiga ${def.keyPlural} terkumpul, tapi pintu tersegel oleh penjaganya. Kalahkan dia dengan keris.`, 6.5); setObjective('Kalahkan penjaga rumah dengan keris pusaka untuk membuka pintu keluar.');
+    } else if (P.keys >= 3) {
       L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3;
       say(`Ketiga ${def.keyPlural} terkumpul. Kembali ke ${L.theme === 'makam' ? 'gerbang' : 'pintu keluar'}.`, 5.5);
     } else say(`${def.keyName} ditemukan (${P.keys}/3). Udara di sekitarmu mendadak dingin.`, 4.5);
@@ -2955,7 +2971,7 @@ function useInteract() {
   } else if (it.kind === 'keris') {
     const c = L.cup; c.kerisTaken = true; WP.has = true; WP.draw = 0; sfxKerisDraw(); flashScreen(0.3, 140); P.shake = Math.max(P.shake, 0.4);
     document.body.classList.add('armed'); L.sources = L.sources.filter(x => x.glow !== c.kglow); L.want = null; L.senseT = 2.2;
-    say('Keris Pusaka. Klik atau Spasi untuk menebas. Tebas saat ia selesai menyerang.', 6); setObjective('Kumpulkan 3 segel kuning, lalu keluar lewat pintu depan.');
+    say('Keris Pusaka. Klik atau Spasi untuk menebas. Tebas saat ia selesai menyerang.', 6); setObjective('Kumpulkan 3 segel kuning, lalu kalahkan penjaga rumah dan keluar lewat pintu depan.');
   } else if (it.kind === 'battery') {
     const p = it.obj; p.taken = true; p.g.visible = false; P.battery = Math.min(100, P.battery + 45); sfxBattery(); say('Baterai senter terisi.', 2.5);
   } else if (it.kind === 'note') {
@@ -2967,7 +2983,7 @@ function useInteract() {
     if (d.open && P.keys > 0 && !L.app.active && L.app.cool <= 0 && Math.random() < 0.13) L.timers.push(setTimeout(() => { if (state === 'play') trySpawnApparition('close'); }, 650));
     if (AU.ctx) doorCreak(d.open, makePanner(d.x, 1.4, d.z, 0.3));
   } else if (it.kind === 'exit') {
-    if (P.keys >= 3) startWin(); else { sfxLocked(); say(`Terkunci. Masih kurang ${3 - P.keys} ${def.keyPlural}.`, 3.5); }
+    if (P.keys >= 3 && (!def.combat || L.slain)) startWin(); else if (P.keys >= 3) { sfxLocked(); say('Pintu tersegel. Kalahkan penjaga rumah ini dengan keris dulu.', 4); } else { sfxLocked(); say(`Terkunci. Masih kurang ${3 - P.keys} ${def.keyPlural}.`, 3.5); }
   }
 }
 function closeNote() { hideScreens(); $('hud').classList.remove('hidden'); setState('play'); }
@@ -3081,6 +3097,7 @@ function updateStalker(dt, t) {
   // suara pengejar
   if (AU.ctx && audioOK()) {
     if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && moving) { const sn = Math.floor((o.gait || 0) / Math.PI); if (sn !== s.lastStep) { s.lastStep = sn; if (s.v > 0.35) ghostStep(def.stalker === 'bayangan' ? 'pocong' : def.stalker, clamp(s.v / 2.4, 0.5, 1.3), makePanner(s.x, 0.1, s.z, 0.45), Math.hypot(s.x - P.x, s.z - P.z)); } }
+    if (d < 18 && AU.ctx && (s.voiceT = (s.voiceT === undefined ? 1 : s.voiceT) - dt) <= 0) { s.voiceT = rand(3.2, 5.5); sfxGhostVoice(def.stalker === 'bayangan' ? 'pocong' : def.stalker, s.x, s.z, 'idle'); }
     if ((def.stalker === 'bayangan' || def.stalker === 'prajurit' || def.stalker === 'perawat') && d < 11) { s.breathT -= dt; if (s.breathT <= 0) { N({ dur: 1.1, type: 'bandpass', freq: 420, freqEnd: 260, q: 2, vol: 0.18, attack: 0.4, dest: makePanner(s.x, 1.9, s.z, 0.2) }); s.breathT = rand(2.2, 3.4); } }
     if (def.stalker === 'kunti') {
       s.laughT -= dt;
@@ -3147,7 +3164,7 @@ function updateApparition(dt, t) {
   const a = L.app;
   if (!a.active) { a.cool -= dt; return; }
   a.t += dt; const o = a.obj;
-  if (a.fade > 0.5 && !a.rush && AU.ctx && (a.vt = (a.vt || 0) - dt) <= 0) { a.vt = rand(1.1, 1.9); sfxWhisper(makePanner(a.x, 1.5, a.z, 0.5), 1.2); }
+  if (a.fade > 0.5 && !a.rush && AU.ctx && (a.vt = (a.vt || 0) - dt) <= 0) { a.vt = rand(2.2, 3.6); sfxGhostVoice(o.kind, a.x, a.z, 'idle'); }
   camera.getWorldDirection(fwd);
   const gx = a.x - P.x, gz = a.z - P.z, d = Math.hypot(gx, gz) || 0.01;
   const dot = (gx * fwd.x + gz * fwd.z) / (d * (Math.hypot(fwd.x, fwd.z) || 1));
