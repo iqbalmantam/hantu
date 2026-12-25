@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #stage canvas{display:block;width:100%;height:100%}
 #grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
   background-image:radial-gradient(rgba(255,255,255,.5) .6px,transparent .6px);background-size:3px 3px}
-#flash{position:fixed;inset:0;z-index:5;pointer-events:none;background:#efe6d2;opacity:0;transition:opacity .14s ease}
+#flash{position:fixed;inset:0;z-index:5;pointer-events:none;background:#a79d88;opacity:0;transition:opacity .22s ease}
 #blood{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
   background:radial-gradient(circle at 50% 50%,transparent 30%,rgba(130,6,6,.85) 100%)}
 .hidden{display:none!important}
@@ -377,7 +377,7 @@ body.need-rotate #rotate{display:flex}
 
 <section id="note" class="screen hidden"><div class="paper"><div class="judul" id="note-title"></div><div class="isi" id="note-body"></div><div class="tutup">Tekan <kbd>E</kbd> atau ketuk layar untuk menutup</div></div></section>
 
-<section id="loading" class="screen hidden"><div>Menyiapkan lorong<span class="dots"></span></div></section>
+<section id="loading" class="screen hidden"><div><span id="load-txt">Menyiapkan lorong</span><span class="dots"></span></div></section>
 <div id="wm">Developed by iqbalmantam</div>
 <div id="rotate" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><p>Putar HP ke mode landscape</p><p class="sub">Game ini dimainkan dengan layar mendatar.</p></div>
 
@@ -2510,7 +2510,7 @@ const hideScreens = () => { SCREENS.forEach(s => $(s).classList.add('hidden')); 
 const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 
 function say(text, dur = 4.5) { const s = $('subtitle'); s.textContent = text; s.style.opacity = '1'; subT = dur; }
-function flashScreen(op = 1, ms = 160) { const f = $('flash'); f.style.opacity = String(op); setTimeout(() => f.style.opacity = '0', ms); }
+function flashScreen(op = 1, ms = 160) { const f = $('flash'); f.style.opacity = String(op * 0.5); setTimeout(() => f.style.opacity = '0', ms); }
 
 const SEAL_SVG = {
   seal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg>',
@@ -3397,12 +3397,24 @@ function updateHUD(force) {
 // =====================================================================
 //  ALUR PERMAINAN
 // =====================================================================
+// pemeriksaan kualitas sebelum bermain: coba Tinggi lalu turun sampai fps stabil >= 40, sekali per sesi
+let qualChecked = false;
+async function qualityCheck() {
+  if (qualChecked || QUAL.manual) return; qualChecked = true;
+  const txt = $('load-txt'), old = txt.textContent; txt.textContent = 'Memeriksa kualitas perangkat';
+  const measure = ms => new Promise(res => { let n = 0, t0 = 0; const tick = now => { if (!t0) t0 = now; n++; if (now - t0 >= ms) res(n / ((now - t0) / 1000)); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  let q = 2, fps = 60;
+  for (; q >= 0; q--) { applyQuality(q, true); await sleep(350); fps = await measure(1000); if (fps >= 40 || q === 0) break; }
+  store.set('q3', q); txt.textContent = old;
+}
 async function startLevel(idx) {
   if (state === 'loading') return;
   audioInit(); if (!IS_TOUCH) { try { controls.lock(); } catch (e) { /* tanpa pointer lock */ } }
   setState('loading'); showScreen('loading'); $('hud').classList.add('hidden'); stopBGM();
   await sleep(80);
   buildLevel(idx); resetPlayer();
+  await qualityCheck();
+  if (state !== 'loading') return;
   const def = L.def; document.body.classList.toggle('combat', !!def.combat); document.body.classList.remove('armed'); hudCache.hp = -1; hudCache.boss = null;
   startBGM(def.theme);
   $('intro-bab').textContent = def.bab; $('intro-title').textContent = def.name; $('intro-place').textContent = def.intro;
