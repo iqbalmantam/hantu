@@ -2317,6 +2317,7 @@ function updateDolls(dt) {
   });
 }
 function placeBed(e, x, z, old) {
+  (L.hides = L.hides || []).push({ x, z, turn: e.turn !== undefined ? e.turn : (old ? 0 : L.theme === 'rumah' ? 1 : 0) });
   const sc = L.scene, turn = e.turn !== undefined ? e.turn : (old ? 0 : L.theme === 'rumah' ? 1 : 0), SB = 0.92;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn ? Math.PI / 2 : 0; sc.add(g);
   const m = (old ? GLB.oldbed : GLB.bed).clone(true); m.scale.setScalar(old ? 0.0041 : 0.0098); if (!old) m.position.set(0, 0.015, -0.0069); g.add(m); // Old Bed: Memorie, CC-BY 4.0 (satuan model cm)
@@ -2591,7 +2592,7 @@ function bfsPath(sx, sz, tx, tz) {
 // =====================================================================
 function resetPlayer() {
   P.x = L.start.x; P.z = L.start.z; P.stamina = 100; P.tired = false; P.battery = 100; P.flashOn = true; P.keys = 0; P.bob = 0; P.stepT = 0;
-  P.noise = 1.5; P.crouchT = 0; P.danger = 0; P.scare = 0; P.shake = 0; P.hbT = 0; P.tensT = 0;
+  P.hide = null; P.noise = 1.5; P.crouchT = 0; P.danger = 0; P.scare = 0; P.shake = 0; P.hbT = 0; P.tensT = 0;
   P.hp = 100; P.hurt = 0; P.lastHit = 99; P.punch = 0; P.lkey = false; WP.has = false; WP.t = -1; WP.cool = 0; WP.draw = 0; hitStop = 0; slowT = 0;
   // menghadap lorong terpanjang
   let best = 0, by = 0;
@@ -2605,6 +2606,12 @@ function resetPlayer() {
 }
 
 function updatePlayer(dt, t) {
+  if (P.hide) { // bersembunyi: tidak bergerak, pandangan terbatas, rendah di lantai
+    const h = P.hide; camera.rotation.order = 'YXZ'; let dy = Math.atan2(Math.sin(camera.rotation.y - h.yaw), Math.cos(camera.rotation.y - h.yaw)); dy = clamp(dy, -0.95, 0.95); camera.rotation.y = h.yaw + dy; camera.rotation.x = clamp(camera.rotation.x, -0.25, 0.4);
+    P.x = h.x; P.z = h.z; P.noise = 0.2; P.shake = Math.max(0, P.shake - dt * 2.2); P.crouchT = 1;
+    camera.position.set(h.x + (Math.random() - 0.5) * P.shake * 0.05, 0.34 + Math.sin(t * 1.1) * 0.006, h.z + (Math.random() - 0.5) * P.shake * 0.05); camera.rotation.z = 0;
+    flashModel.position.y = -0.24; return;
+  }
   const moving = mv.f || mv.b || mv.l || mv.r;
   P.crouchT = lerp(P.crouchT, mv.crouch ? 1 : 0, 1 - Math.exp(-dt * 9));
   if (P.stamina <= 0.5) P.tired = true; else if (P.stamina > 28) P.tired = false;
@@ -2878,7 +2885,7 @@ function combatGhost(dt, t, d, los) {
     ghostVisual(dt, t, false); return 'skip';
   }
   o.atk = null;
-  if (s.grace <= 0 && s.atkCD <= 0 && d < 2.35 && los) {
+  if (s.grace <= 0 && s.atkCD <= 0 && d < 2.35 && los && !P.hide) {
     s.atk = 'windup'; s.atkT = 0; s.atkDur = s.enraged ? 0.46 : 0.62;
     if (s.state !== 'chase') { s.state = 'chase'; onChaseStart(); } s.chaseT = 5.5; s.lastX = P.x; s.lastZ = P.z; sfxGhostWindup(s.x, s.z);
     ghostVisual(dt, t, false); return 'skip';
@@ -2918,6 +2925,7 @@ function updateCombat(dt, t) {
 }
 
 function findInteract() {
+  if (P.hide) return { kind: 'unhide', obj: P.hide, d: 0 };
   camera.getWorldDirection(fwd);
   const fl = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / fl, fz = fwd.z / fl;
   let best = null, bs = 1e9;
@@ -2932,6 +2940,7 @@ function findInteract() {
   L.doors.forEach(d => test(d, d.x, d.z, 2.7, 'door'));
   if (L.lkey && !L.lkey.taken) test(L.lkey, L.lkey.x, L.lkey.z, 2.3, 'lkey');
   if (L.cup) { if (!L.cup.opened) test(L.cup, L.cup.fx, L.cup.fz, 2.3, 'cup'); else if (!L.cup.kerisTaken && L.cup.kt > 0.5) test(L.cup, L.cup.fx, L.cup.fz, 2.3, 'keris'); }
+  (L.hides || []).forEach(h => test(h, h.x, h.z, 2.4, 'hide'));
   test(L.exit, L.exit.wx, L.exit.wz, 3.6, 'exit');
   return best;
 }
@@ -2940,6 +2949,8 @@ function promptText(it) {
   switch (it.kind) {
     case 'key': return 'Ambil ' + def.keyName.toLowerCase();
     case 'battery': return 'Ambil baterai';
+    case 'hide': return 'Bersembunyi di kolong';
+    case 'unhide': return 'Keluar dari persembunyian';
     case 'lkey': return 'Ambil kunci kuningan';
     case 'cup': return P.lkey ? 'Buka gembok lemari' : 'Lemari terkunci';
     case 'keris': return 'Ambil Keris Pusaka';
@@ -2948,9 +2959,39 @@ function promptText(it) {
     case 'exit': return P.keys >= 3 && def.combat && !L.slain ? 'Tersegel. Kalahkan penjaga' : P.keys >= 3 ? (L.theme === 'makam' ? 'Buka gerbang' : 'Buka pintu keluar') : `Terkunci. Kurang ${3 - P.keys} ${def.keyPlural}`;
   }
 }
+// ---------------- bersembunyi di kolong tempat tidur ----------------
+function enterHide(h) {
+  if (L.stalker && !L.stalker.dead && L.stalker.state === 'chase' && hasLOS(L.stalker.x, L.stalker.z, P.x, P.z) && Math.hypot(L.stalker.x - P.x, L.stalker.z - P.z) < 6) { sfxLocked(); say('Ia melihatmu. Terlambat untuk bersembunyi.', 3); return; }
+  const yaw = Math.atan2(-(P.x - h.x), -(P.z - h.z));
+  P.hide = { x: h.x, z: h.z, ox: P.x, oz: P.z, yaw, risk: 0, gasp: 0, ft: P.flashOn };
+  P.x = h.x; P.z = h.z; P.flashOn = false; sfxFlash(false); mv.f = mv.b = mv.l = mv.r = mv.sprint = mv.crouch = false;
+  camera.rotation.set(0.12, yaw, 0, 'YXZ'); say('Kau merangkak ke kolong. Tahan napas. Jangan bergerak.', 4.5);
+}
+function leaveHide(forced) {
+  const h = P.hide; if (!h) return; P.hide = null; P.x = h.ox; P.z = h.oz; P.flashOn = h.ft && P.battery > 0; if (P.flashOn) sfxFlash(true);
+  if (!forced) say('Kau keluar dari kolong.', 2.5);
+}
+function updateHide(dt, t, s, d) { // risiko ketahuan naik saat hantu dekat; napas habis memperparah
+  const h = P.hide; if (!h) return;
+  const near = d < 6.5 && !s.dead;
+  if (near) { P.stamina = Math.max(0, P.stamina - dt * 14); } else P.stamina = Math.min(100, P.stamina + dt * 18);
+  const winded = near && P.stamina <= 0;
+  if (winded) { h.gasp -= dt; if (h.gasp <= 0) { h.gasp = rand(0.9, 1.5); if (AU.ctx) sfxBreath(makePanner(P.x, 0.4, P.z, 0.1)); } }
+  if (d < 3.4 && !s.dead) { h.risk += dt * (winded ? 0.9 : 0.22) * (d < 1.8 ? 1.8 : 1); s.hearT = 0; }
+  else h.risk = Math.max(0, h.risk - dt * 0.35);
+  if (near && !h.warned) { h.warned = true; say('Langkahnya mendekat. Napasmu tertahan.', 3.5); }
+  if (!near) h.warned = false;
+  if (h.risk >= 1) {
+    leaveHide(true); s.state = 'chase'; s.chaseT = 6; s.grace = 0; s.lastX = P.x; s.lastZ = P.z; s.path = [];
+    sfxGhostRoar(L.def.stalker, s.x, s.z); sfxSting(); P.shake = 1; L.flickT = 1.2; say('Ia menemukanmu!', 3);
+    if (L.def.combat) hurtPlayer(22); else s.grace = 0;
+  }
+}
 function useInteract() {
   const it = findInteract(); if (!it) return;
   const def = L.def;
+  if (it.kind === 'unhide') { leaveHide(false); return; }
+  if (it.kind === 'hide') { enterHide(it.obj); return; }
   if (it.kind === 'key') {
     const k = it.obj; k.taken = true; k.g.visible = false; P.keys++; sfxKey(); ghostHear(k.x, k.z, 22); updateHUD(true);
     if (P.keys >= 3 && def.combat && !L.slain) {
@@ -3029,7 +3070,8 @@ function updateStalker(dt, t) {
   const los = hasLOS(s.x, s.z, P.x, P.z);
   if (def.combat && combatGhost(dt, t, d, los) === 'skip') { lifeHead(s, o, d, dx, dz, los, dt, t); return d; }
   const sightR = (P.flashOn && P.battery > 0 ? 15 : 7) * (1 - 0.45 * P.crouchT);
-  const sensed = (los && d < sightR) || d < P.noise * (los ? 1 : 0.65);
+  const sensed = !P.hide && ((los && d < sightR) || d < P.noise * (los ? 1 : 0.65));
+  if (P.hide) updateHide(dt, t, s, d);
   if (sensed && s.grace <= 0) {
     s.lastX = P.x; s.lastZ = P.z;
     if (s.state !== 'chase') { s.state = 'chase'; s.path = []; s.pathT = 0; onChaseStart(); }
@@ -3103,7 +3145,7 @@ function updateStalker(dt, t) {
 
   // gerak
   let mx = 0, mz = 0, moving = false, tx = null, tz = null;
-  if (s.state === 'chase' && los && d < 5) { tx = P.x; tz = P.z; }
+  if (s.state === 'chase' && los && d < 5 && !P.hide) { tx = P.x; tz = P.z; }
   else if (s.path.length) { tx = cellX(s.path[0][0]); tz = cellZ(s.path[0][1]); }
   if (tx !== null && s.v > 0) {
     const door = s.path.length ? L.doorAt.get(s.path[0][0] + ',' + s.path[0][1]) : null;
@@ -3173,7 +3215,7 @@ function updateStalker(dt, t) {
   P.hbT -= dt;
   if (P.danger > 0.22 && P.hbT <= 0) { heartbeat(P.danger); P.hbT = Math.max(0.42, 1.2 - P.danger * 0.75); }
   P.tensT -= dt; if (P.tensT <= 0) { setTension(P.danger); duckMusic(s.state === 'chase' ? 0 : clamp((15 - d) / 9, 0, 1) * 0.9); P.tensT = 0.25; }
-  if (d < 1.12 && s.grace <= 0 && state === 'play' && !def.combat) startCatch();
+  if (d < 1.12 && s.grace <= 0 && state === 'play' && !def.combat && !P.hide) startCatch();
   return d;
 }
 function onChaseStart() {
