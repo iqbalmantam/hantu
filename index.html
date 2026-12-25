@@ -1164,9 +1164,9 @@ const LEVELS = [
   {
     id: 2, theme: 'gedung', bab: 'Bab 2', name: 'Gedung Bhakti Husada', place: 'Bekas rumah sakit, lantai dasar',
     intro: 'Rumah sakit itu ditutup setelah satu malam yang tidak pernah dijelaskan. Pintu keluar terkunci dari dalam.',
-    objective: 'Kumpulkan 3 kartu akses untuk membuka pintu keluar.',
+    objective: 'Kumpulkan 3 kartu akses, kalahkan perawat itu dengan keris, lalu buka pintu keluar.',
     keyName: 'Kartu', keyKind: 'card', keyPlural: 'kartu akses', unit: 'Kartu',
-    stalker: 'perawat', apparitions: ['kunti', 'smily', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
+    combat: { hp: 150, carry: true }, stalker: 'perawat', apparitions: ['kunti', 'smily', 'pocong'], chaseSpeed: 3.0, patrolSpeed: 1.5, wallH: 3.3,
     fog: [0x040a0b, 0.115], hemi: [0x3e5c55, 0x141b19, 0.7], surface: 'ubin',
     start: 'Bau obat dan lumut. Di suatu tempat, lampu neon berdengung sendirian.',
     caught: 'Langkah sepatu itu berhenti tepat di belakangmu. Tangan berperban itu sudah menyentuh pundakmu.',
@@ -1210,7 +1210,7 @@ const LEVELS = [
     intro: 'Semua jalan berakhir di sini. Tiga jimat masih terkubur di bawah pohon kamboja. Ambil, lalu keluar lewat gerbang sebelum fajar.',
     objective: 'Cari 3 jimat di sudut makam, lalu buka gerbang besi.',
     keyName: 'Jimat', keyKind: 'amulet', keyPlural: 'jimat', unit: 'Jimat',
-    stalker: 'kunti', apparitions: ['pocong', 'makhluk', 'smily'], chaseSpeed: 3.25, patrolSpeed: 1.6, wallH: 3.2,
+    combat: { hp: 170, carry: true }, stalker: 'kunti', apparitions: ['pocong', 'makhluk', 'smily'], chaseSpeed: 3.25, patrolSpeed: 1.6, wallH: 3.2,
     fog: [0x070b14, 0.075], hemi: [0x445c85, 0x151d14, 0.8], surface: 'tanah',
     start: 'Angin membawa wangi melati. Tidak ada bunga melati di sini.',
     caught: 'Tawa itu berhenti. Rambut panjang menutup seluruh pandanganmu.',
@@ -1817,7 +1817,10 @@ function buildGLBGhost(c) {
     S.py = damp(S.py, tpy, 14, dt); S.sy = damp(S.sy, tsy, 22, dt); S.sx = damp(S.sx, tsx, 22, dt);
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py; pivot.scale.set(S.sx, S.sy, S.sx);
     GU.uG.value = G; GU.uV.value = Vm; GU.uT.value = t; GU.uB.value = S.bend = damp(S.bend || 0, obj.hopPh !== undefined ? (obj.hopPh < 0.6 ? 0.025 : -0.03) : 0.0, 10, dt);
-    if (RIGGED) rigPose(mdl, { G, V: Vm, A, t, fl: FL, cu: CU, seed, look: (obj.look || 0) * 1.7, tilt: obj.tilt || 0, bend: S.bend * 4, bank });
+    if (obj.hitFlash > 0) obj.hitFlash = Math.max(0, obj.hitFlash - dt * 4);
+    const KA = obj.atkK || 0, am = obj.atk === 'windup' ? ez(KA) : obj.atk === 'strike' ? 1 - Math.min(1, KA * 2.4) : 0, atkOn = obj.atk && obj.atk !== 'recover' && obj.atk !== 'stun';
+    if (obj.hitFlash > 0) pivot.position.x = (Math.random() - 0.5) * 0.08 * obj.hitFlash; else pivot.position.x = 0;
+    if (RIGGED) rigPose(mdl, { G, V: atkOn ? 0 : Vm, A, t, fl: Math.max(FL, obj.atk === 'stun' ? 0.9 : 0, obj.hitFlash * 0.6), cu: CU, seed, look: (obj.look || 0) * 1.7, tilt: obj.tilt || 0, atk: am, bend: S.bend * 4, bank });
     glow.material.opacity = (0.22 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   addAura(obj, g, { mist: c.mist, ember: c.ember, embers: c.embers, rim: c.rim });
@@ -2806,7 +2809,7 @@ function damageGhost(amount, crit) {
   if (s.state !== 'chase') { s.state = 'chase'; s.chaseT = 6; s.grace = 0; s.path = []; }
   sfxKerisHit(crit); sfxGhostHurt(s.x, s.z); spawnSparks(s.x - dx / d * 0.5, 1.45, s.z - dz / d * 0.5, crit ? 32 : 16, crit ? 5 : 3.4);
   hitStop = crit ? 0.11 : 0.07; P.shake = Math.max(P.shake, crit ? 0.9 : 0.5); if (crit) { P.punch = 1; flashScreen(0.16, 70); }
-  if (!s.enraged && s.hp < s.hpMax * 0.4) { s.enraged = true; sfxGhostRoar('prajurit', s.x, s.z); say('Matanya menyala. Ia murka.', 3.5); L.flickT = 0.7; }
+  if (!s.enraged && s.hp < s.hpMax * 0.4) { s.enraged = true; sfxGhostRoar(L.def.stalker, s.x, s.z); say('Matanya menyala. Ia murka.', 3.5); L.flickT = 0.7; }
   if (s.hp <= 0) ghostDie();
 }
 function ghostDie() {
@@ -2815,7 +2818,7 @@ function ghostDie() {
   L.slain = true;
   if (P.keys >= 3) {
     s.respawnT = 1e9; L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3; say('Penjaga terakhir hancur menjadi abu. Segel pintu terlepas. Keluarlah sekarang.', 6); setObjective('Keluar lewat pintu depan.');
-  } else say('Prajurit itu hancur menjadi abu. Tapi ia pasti kembali.', 5);
+  } else say(({ prajurit: 'Prajurit itu hancur menjadi abu.', perawat: 'Perawat itu terkulai, tubuhnya larut menjadi kabut.', kunti: 'Sosok berambut panjang itu menjerit, lalu memudar.' })[L.def.stalker] + ' Tapi ia pasti kembali.', 5);
 }
 function ghostRespawn() {
   const s = L.stalker, o = s.obj;
@@ -2823,11 +2826,11 @@ function ghostRespawn() {
   s.x = cellX(c[0]); s.z = cellZ(c[1]); s.dead = false; s.dying = 0; s.hp = Math.round(s.hpMax * 0.75); s.enraged = true; s.stun = 0; s.atk = null; s.atkCD = 1; s.kx = s.kz = 0;
   s.state = 'chase'; s.chaseT = 8; s.path = []; s.pathT = 0; s.grace = 0; s.lastX = P.x; s.lastZ = P.z;
   o.group.position.set(s.x, 0, s.z); o.setFade(1); o.hitFlash = 0;
-  sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); say('Ia bangkit lagi, lebih marah.', 4); P.shake = Math.max(P.shake, 0.6); L.flickT = 1;
+  sfxGhostRoar(L.def.stalker, s.x, s.z); sfxSting(); say('Ia bangkit lagi, lebih marah.', 4); P.shake = Math.max(P.shake, 0.6); L.flickT = 1;
 }
 function ghostRage() {
   const s = L.stalker; if (!s) return; s.enraged = true; if (s.dead) s.respawnT = Math.min(s.respawnT, 1.5);
-  s.state = 'chase'; s.chaseT = 10; s.grace = 0; L.flickT = 1.5; sfxGhostRoar('prajurit', s.x, s.z);
+  s.state = 'chase'; s.chaseT = 10; s.grace = 0; L.flickT = 1.5; sfxGhostRoar(L.def.stalker, s.x, s.z);
 }
 function hurtPlayer(dmg) {
   if (state !== 'play') return;
@@ -2892,10 +2895,10 @@ function updateCombat(dt, t) {
   if (!WP.has && !s.dead) { // sebelum keris: hantu mengawasi, menggeram, lalu menyerbu sekali dan lenyap
     s.warnCD = (s.warnCD || 0) - dt; const dd = Math.hypot(P.x - s.x, P.z - s.z);
     if (dd < 10) { s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 3.2)); s.obj.aggro = lerp(s.obj.aggro || 0, 0.7, 1 - Math.exp(-dt * 2)); }
-    if (dd < 7 && !s.growled) { s.growled = true; sfxGhostRoar('prajurit', s.x, s.z); P.shake = Math.max(P.shake, 0.4); L.flickT = 0.8; }
+    if (dd < 7 && !s.growled) { s.growled = true; sfxGhostRoar(L.def.stalker, s.x, s.z); P.shake = Math.max(P.shake, 0.4); L.flickT = 0.8; }
     if (dd > 12) s.growled = false;
     if (dd < 3.3 && s.warnCD <= 0) {
-      s.warnCD = 16; sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); L.flickT = 1.2;
+      s.warnCD = 16; sfxGhostRoar(L.def.stalker, s.x, s.z); sfxSting(); L.flickT = 1.2;
       hurtPlayer(Math.max(1, Math.min(14, P.hp - 35)));
       const far = L.info.floors.map(([cx, cz]) => [cellX(cx), cellZ(cz)]).filter(([x, z]) => Math.hypot(x - P.x, z - P.z) > 14);
       if (far.length) { const [fx, fz] = pick(far); s.x = fx; s.z = fz; s.path = []; s.growled = false; }
@@ -2904,7 +2907,7 @@ function updateCombat(dt, t) {
   }
   if (L.senseT > 0) {
     L.senseT -= dt;
-    if (L.senseT <= 0 && !s.dead) { s.grace = 0; s.state = 'chase'; s.chaseT = 9; s.path = []; s.lastX = P.x; s.lastZ = P.z; sfxGhostRoar('prajurit', s.x, s.z); sfxSting(); L.flickT = 1.4; P.shake = Math.max(P.shake, 0.7); say('Ia merasakan keris itu. Bersiaplah.', 4.5); }
+    if (L.senseT <= 0 && !s.dead) { s.grace = 0; s.state = 'chase'; s.chaseT = 9; s.path = []; s.lastX = P.x; s.lastZ = P.z; sfxGhostRoar(L.def.stalker, s.x, s.z); sfxSting(); L.flickT = 1.4; P.shake = Math.max(P.shake, 0.7); say('Ia merasakan keris itu. Bersiaplah.', 4.5); }
   }
   updateKerisView(dt, t);
   const d = Math.hypot(s.x - P.x, s.z - P.z), show = !s.dead && s.grace <= 0 && (s.state === 'chase' || d < 10);
@@ -3468,9 +3471,10 @@ async function startLevel(idx) {
   setState('loading'); showScreen('loading'); $('hud').classList.add('hidden'); stopBGM();
   await sleep(80);
   buildLevel(idx); resetPlayer();
+  if (LEVELS[idx].combat && LEVELS[idx].combat.carry) { WP.has = true; WP.draw = 0; }
   await qualityCheck();
   if (state !== 'loading') return;
-  const def = L.def; document.body.classList.toggle('combat', !!def.combat); document.body.classList.remove('armed'); hudCache.hp = -1; hudCache.boss = null;
+  const def = L.def; document.body.classList.toggle('combat', !!def.combat); document.body.classList.toggle('armed', WP.has); hudCache.hp = -1; hudCache.boss = null;
   startBGM(def.theme);
   $('intro-bab').textContent = def.bab; $('intro-title').textContent = def.name; $('intro-place').textContent = def.intro;
   showScreen('intro'); $('intro').style.opacity = '1'; setState('intro');
