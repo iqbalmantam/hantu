@@ -2824,7 +2824,7 @@ function ghostDie() {
   hitStop = 0.14; slowT = 0.9; sfxGhostDie(s.x, s.z); P.shake = 1.0; flashScreen(0.35, 200);
   L.slain = true;
   if (P.keys >= 3) {
-    s.respawnT = 1e9; L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3; say('Penjaga terakhir hancur menjadi abu. Segel pintu terlepas. Keluarlah sekarang.', 6); setObjective('Keluar lewat pintu depan.');
+    s.respawnT = 1e9; L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3; say('Penjaga terakhir hancur menjadi abu. Segel pintu terlepas. Keluarlah sekarang.', 6); setObjective('Keluar lewat pintu depan.'); setPieceEscape();
   } else say(({ prajurit: 'Prajurit itu hancur menjadi abu.', perawat: 'Perawat itu terkulai, tubuhnya larut menjadi kabut.', kunti: 'Sosok berambut panjang itu menjerit, lalu memudar.' })[L.def.stalker] + ' Tapi ia pasti kembali.', 5);
 }
 function ghostRespawn() {
@@ -2999,10 +2999,12 @@ function useInteract() {
     } else if (P.keys >= 3) {
       L.exit.unlocked = true; L.exit.lampM.color.setHex(0x40ff70); L.exit.lampGlow.material.color.setHex(0x40ff70); L.exit.light.intensity = 3;
       say(`Ketiga ${def.keyPlural} terkumpul. Kembali ke ${L.theme === 'makam' ? 'gerbang' : 'pintu keluar'}.`, 5.5);
+      if (def.combat && L.slain) setPieceEscape();
     } else say(`${def.keyName} ditemukan (${P.keys}/3). Udara di sekitarmu mendadak dingin.`, 4.5);
     if (def.combat && P.keys >= 3) ghostRage();
     L.timers.push(setTimeout(() => { if (state === 'play') { L.flickT = rand(1.2, 2); const md = P.keys === 2 ? 'behind' : P.keys >= 3 ? 'close' : 'front'; if (!trySpawnApparition(md)) forceApparition(); } }, 1600));
     L.evT = Math.min(L.evT, 9);
+    if (def.combat) { if (P.keys === 2) L.timers.push(setTimeout(setPieceHunt, 5200)); else if (P.keys >= 3) setPieceSlam(); }
   } else if (it.kind === 'lkey') {
     L.lkey.taken = true; L.lkey.g.visible = false; P.lkey = true; sfxKey(); say('Kunci kuningan. Gemboknya pasti ada di lemari lorong.', 5); setObjective('Buka gembok lemari di lorong tengah.');
   } else if (it.kind === 'cup') {
@@ -3139,6 +3141,7 @@ function updateStalker(dt, t) {
       s.stareT = rand(5, 9);
       if (los && d > 4 && d < 10 && !(s.stare > 0)) { s.stare = rand(0.6, 1.0); o.tw = 1; if (AU.ctx) sfxGhostVoice(def.stalker === 'bayangan' ? 'pocong' : def.stalker, s.x, s.z, 'idle'); }
     }
+    if ((s.hunt || 0) > 0) { s.hunt -= dt; speed *= 1.15; s.stareT = 5; }
     if ((s.stare || 0) > 0) { s.stare -= dt; speed = 0; s.yaw = lerpAngle(s.yaw, Math.atan2(P.x - s.x, P.z - s.z), 1 - Math.exp(-dt * 10)); o.aggro = 1; if (s.stare <= 0) s.surge = 0.9; }
   }
   s.v = damp(s.v || 0, speed, speed > (s.v || 0) ? 4.5 : 8, dt); if (s.v < 0.02 && speed === 0) s.v = 0;
@@ -3324,6 +3327,24 @@ function fireEvent() {
   else if (ev === 'blackout') startBlackout();
   else if (ev === 'breath') sfxBreath(makePanner(P.x + bx * 0.6, 1.5, P.z + bz * 0.6, 0.2));
   else if (ev === 'creak') doorCreak(Math.random() < 0.5, makePanner(P.x + bx * 9, 1.4, P.z + bz * 9, 0.4));
+}
+// ---------------- adegan terskrip ----------------
+function setPieceHunt() { // lampu padam, hantu memburu dengan murka selama belasan detik
+  const s = L.stalker; if (!s || s.dead || state !== 'play' || L.blackT > 0 || P.hide) return;
+  const far = L.info.floors.filter(([cx, cz]) => { const d = Math.hypot(cellX(cx) - P.x, cellZ(cz) - P.z); return d > 15 && d < 30 && aiPassable(cx, cz); });
+  if (far.length) { const [cx, cz] = pick(far); s.x = cellX(cx); s.z = cellZ(cz); }
+  s.state = 'chase'; s.chaseT = 14; s.grace = 0; s.path = []; s.hunt = 14; s.lastX = P.x; s.lastZ = P.z;
+  L.blackT = 5; L.flickT = 0; sfxBoom(); sfxGhostRoar(L.def.stalker, s.x, s.z); P.shake = Math.max(P.shake, 0.7); setTension(1); P.tensT = 6;
+  say('Lampu padam. Ia memburumu. Lari, atau merangkak ke kolong.', 5);
+}
+function setPieceSlam() { // semua pintu terbuka di dekatmu membanting menutup satu per satu
+  P.shake = Math.max(P.shake, 0.5); L.flickT = 1.6; sfxBoom();
+  L.doors.filter(d => d.open && Math.hypot(d.x - P.x, d.z - P.z) < 28).forEach((d, i) => L.timers.push(setTimeout(() => { if (state !== 'play') return; setDoor(d, false); doorSlam(makePanner(d.x, 1.4, d.z, 0.5)); P.shake = Math.max(P.shake, 0.4); }, 500 + i * 420)));
+}
+function setPieceEscape() { // setelah penjaga kalah: gelap, tiga penampakan menyerbu saat kamu lari ke pintu keluar
+  L.blackT = rand(3, 4); L.flickT = 0; sfxBoom(); setTension(1); P.tensT = 12;
+  L.timers.push(setTimeout(() => { if (state === 'play') say('Lampu mati! Lari ke pintu keluar!', 4.5); }, 2600));
+  [1400, 4200, 7000].forEach(ms => L.timers.push(setTimeout(() => { if (state === 'play' && !L.won) { if (!trySpawnApparition('close')) forceApparition(); } }, ms)));
 }
 function startBlackout() {
   const s = L.stalker;
@@ -3798,7 +3819,7 @@ function tick() {
   makeKerisView();
   buildLevel(0); enterMenuScene();
   setState('menu'); showScreen('menu');
-  window.__game = { get state() { return state; }, get L() { return L; }, P, startLevel, camera, mv, QUAL, AU, forceApparition, startCatch, startWin, LEVELS, solidCell, bfsPath, aiPassable, blockedAt, WP, useInteract, playerAttack, damageGhost, buildGhost, POSES: { i: POSE_IDLE, w: POSE_WIND, s: POSE_STRIKE } };
+  window.__game = { setPieceHunt, setPieceSlam, setPieceEscape, get state() { return state; }, get L() { return L; }, P, startLevel, camera, mv, QUAL, AU, forceApparition, startCatch, startWin, LEVELS, solidCell, bfsPath, aiPassable, blockedAt, WP, useInteract, playerAttack, damageGhost, buildGhost, POSES: { i: POSE_IDLE, w: POSE_WIND, s: POSE_STRIKE } };
   tick();
 })();
 
