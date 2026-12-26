@@ -2149,6 +2149,7 @@ function buildLevel(idx) {
 
   // ---- dekal dan lukisan pada dinding
   buildDecals();
+  buildGrime();
 
   // ---- perabot, cahaya, benda
   info.extras.forEach(e => buildExtra(e, S));
@@ -2164,8 +2165,14 @@ function buildLevel(idx) {
   const dN = QUAL.q === 0 ? 70 : 200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dN * 3);
   for (let i = 0; i < dN; i++) { dp[i * 3] = rand(-9, 9); dp[i * 3 + 1] = rand(0.1, WH); dp[i * 3 + 2] = rand(-9, 9); }
   dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
-  L.dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: theme === 'makam' ? 0xb9c9e0 : 0xffe4b8, map: glowMap, size: 0.07, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true }));
+  const dc = new Float32Array(dN * 3).fill(0.4); dg.setAttribute('color', new THREE.BufferAttribute(dc, 3));
+  L.dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: theme === 'makam' ? 0xb9c9e0 : 0xffe4b8, map: glowMap, size: 0.07, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true, vertexColors: true }));
   L.dust.frustumCulled = false; scene.add(L.dust); L.dustN = dN;
+  if (theme !== 'makam' && QUAL.q > 0) { // kabut tipis setinggi lutut
+    const mt = mistTex(); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.repeat.set(Math.max(4, W / 3), Math.max(4, H / 3));
+    const mm = new THREE.Mesh(new THREE.PlaneGeometry(W * CELL, H * CELL), new THREE.MeshBasicMaterial({ map: mt, color: theme === 'gedung' ? 0x9fb0a6 : 0xb09a80, transparent: true, opacity: QUAL.q === 2 ? 0.55 : 0.4, depthWrite: false, fog: true }));
+    mm.rotation.x = -Math.PI / 2; mm.position.y = 0.28; mm.renderOrder = 3; scene.add(mm); L.mist.push(mm); L.mistTex = mt;
+  }
 
   // ---- sosok
   L.stalker = makeStalker(def);
@@ -2285,9 +2292,109 @@ function buildDecals() {
     const calm = makePortrait(i, false), scary = makePortrait(i, true);
     const art = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.28), new THREE.MeshStandardMaterial({ map: calm, roughness: 0.7 })); art.position.z = 0.055; g.add(art);
     g.position.set(cellX(f.cx) + f.dx * (CELL / 2 + 0.06), 1.95, cellZ(f.cz) + f.dz * (CELL / 2 + 0.06));
-    g.rotation.y = Math.atan2(f.dx, f.dz); L.scene.add(g);
+    g.rotation.y = Math.atan2(f.dx, f.dz); g.rotation.z = i % 3 === 1 ? 0.09 * (i % 2 ? 1 : -1) : ((i * 53) % 9 - 4) * 0.006; L.scene.add(g);
     L.paintings.push({ g, art, calm, scary, changed: false, scare: i < 2 });
   }
+}
+
+// ---------- detail ruangan: noda lembap, retakan, sarang laba-laba, kertas dan puing ----------
+function buildGrime() {
+  const sc = L.scene, WH = L.def.wallH, th = L.theme, q = QUAL.q;
+  const faces = L.faces.slice().sort(() => Math.random() - 0.5);
+  const used = new Set();
+  const take = () => { while (faces.length) { const f = faces.pop(); const k = f.cx + ',' + f.cz + ',' + f.dx + ',' + f.dz; if (used.has(k)) continue; used.add(k); return f; } return null; };
+  const stainTex = [0, 1, 2].map(() => canvasTex(256, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const tone = th === 'gedung' ? '26,34,24' : th === 'makam' ? '12,18,14' : '30,20,10';
+    for (let i = 0; i < 9; i++) {
+      const px = 128 + (Math.random() - 0.5) * 150, py = 40 + Math.random() * 120, r = 26 + Math.random() * 56;
+      const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(' + tone + ',.62)'); g.addColorStop(0.65, 'rgba(' + tone + ',.32)'); g.addColorStop(1, 'rgba(' + tone + ',0)');
+      x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 6; i++) { // rembesan menetes dari atas
+      const px = 40 + Math.random() * 176, len = 90 + Math.random() * 150, g = x.createLinearGradient(0, 0, 0, len);
+      g.addColorStop(0, 'rgba(' + tone + ',.6)'); g.addColorStop(1, 'rgba(' + tone + ',0)');
+      x.fillStyle = g; x.fillRect(px - 1.5 - Math.random() * 2, 0, 3 + Math.random() * 4, len);
+    }
+  }));
+  const crackTex = [0, 1, 2].map(() => canvasTex(256, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h); x.lineCap = 'round';
+    const seg = (px, py, a, len, wd, depth) => {
+      if (depth > 4 || len < 6) return;
+      const n = 5; let cx = px, cy = py;
+      for (let s = 0; s < n; s++) {
+        const na = a + (Math.random() - 0.5) * 0.9, nx = cx + Math.cos(na) * len / n, ny = cy + Math.sin(na) * len / n;
+        x.strokeStyle = 'rgba(160,150,130,.18)'; x.lineWidth = wd + 1.6; x.beginPath(); x.moveTo(cx, cy); x.lineTo(nx, ny); x.stroke();
+        x.strokeStyle = 'rgba(6,4,3,.82)'; x.lineWidth = wd; x.beginPath(); x.moveTo(cx, cy); x.lineTo(nx, ny); x.stroke();
+        if (Math.random() < 0.4) seg(nx, ny, na + (Math.random() < 0.5 ? 0.7 : -0.7), len * 0.5, wd * 0.7, depth + 1);
+        cx = nx; cy = ny; a = na;
+      }
+    };
+    seg(128, 8 + Math.random() * 30, Math.PI / 2 + (Math.random() - 0.5) * 0.6, 200, 4.2, 0);
+  }));
+  const web = d => canvasTex(256, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h); if (d) { x.translate(w, 0); x.scale(-1, 1); }
+    const R = 230, rays = 7; x.strokeStyle = 'rgba(230,230,220,.85)'; x.lineWidth = 1.7;
+    for (let i = 0; i <= rays; i++) { const a = (i / rays) * Math.PI / 2 + (Math.random() - 0.5) * 0.06; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * R, Math.sin(a) * R); x.stroke(); }
+    x.lineWidth = 1.2; x.strokeStyle = 'rgba(230,230,220,.65)';
+    for (let r = 26; r < R; r += 26 + Math.random() * 6) {
+      x.beginPath();
+      for (let i = 0; i <= rays; i++) {
+        const a = (i / rays) * Math.PI / 2, sag = i ? 0.82 + Math.random() * 0.1 : 1;
+        const a0 = ((i - 1) / rays) * Math.PI / 2, am = (a + a0) / 2;
+        if (i === 0) x.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else { x.quadraticCurveTo(Math.cos(am) * r * sag, Math.sin(am) * r * sag, Math.cos(a) * r, Math.sin(a) * r); }
+      }
+      x.stroke();
+    }
+  });
+  const webTex = [web(false), web(true)];
+  const mk = (tex, w, h, y, f, off, lat, op = 1) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: op, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.5 }));
+    const tx = f.dz, tz = -f.dx; // arah sumbu lateral bidang
+    m.position.set(cellX(f.cx) + f.dx * (CELL / 2 + off) + tx * lat, y, cellZ(f.cz) + f.dz * (CELL / 2 + off) + tz * lat);
+    m.rotation.y = Math.atan2(f.dx, f.dz); sc.add(m); return m;
+  };
+  const nS = q === 0 ? 8 : q === 1 ? 14 : 20, nC = q === 0 ? 6 : q === 1 ? 11 : 16, nW = q === 0 ? 0 : q === 1 ? 8 : 14;
+  for (let i = 0; i < nS; i++) { const f = take(); if (!f) break; const h = 1.7 + Math.random() * 0.8, ceil = Math.random() < 0.6; mk(stainTex[i % 3], 1.6 + Math.random() * 0.8, h, ceil ? WH - h / 2 : 0.9 + Math.random() * 1.2, f, 0.008, (Math.random() - 0.5) * 1.0); }
+  for (let i = 0; i < nC; i++) { const f = take(); if (!f) break; const s = 1.1 + Math.random() * 0.9; const m = mk(crackTex[i % 3], s, s, 1.2 + Math.random() * 1.0, f, 0.01, (Math.random() - 0.5) * 1.2); m.rotation.z = (Math.random() - 0.5) * 0.5; }
+  if (th !== 'makam') for (let i = 0; i < nW; i++) {
+    const f = take(); if (!f) break; const side = Math.random() < 0.5 ? 1 : -1, s = 0.9 + Math.random() * 0.7;
+    mk(webTex[side > 0 ? 1 : 0], s, s, WH - s / 2 - 0.02, f, 0.012, side * (CELL / 2 - s / 2 + 0.02), 0.9);
+  }
+  // ---- kertas / daun dan puing di lantai
+  const fl = L.info.floors.filter(([cx, cz]) => chAt(cx, cz) === '.');
+  if (!fl.length) return;
+  const nP = q === 0 ? 20 : q === 1 ? 45 : 75, nR = q === 0 ? 14 : q === 1 ? 36 : 60;
+  const leafy = th === 'makam';
+  const pTex = canvasTex(64, 64, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    if (leafy) { x.fillStyle = 'rgb(70,56,30)'; x.beginPath(); x.ellipse(32, 32, 28, 15, 0.3, 0, 7); x.fill(); x.strokeStyle = 'rgba(30,22,10,.7)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(6, 40); x.lineTo(58, 24); x.stroke(); }
+    else {
+      x.fillStyle = 'rgb(176,166,138)'; x.fillRect(2, 6, 60, 52);
+      x.fillStyle = 'rgba(80,60,30,.28)'; x.fillRect(2, 6, 60, 52);
+      x.strokeStyle = 'rgba(30,26,20,.55)'; x.lineWidth = 1;
+      for (let y = 14; y < 54; y += 6) { x.beginPath(); x.moveTo(8, y); x.lineTo(8 + 30 + Math.random() * 20, y); x.stroke(); }
+    }
+  });
+  const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(leafy ? 0.2 : 0.3, leafy ? 0.13 : 0.21), new THREE.MeshStandardMaterial({ map: pTex, transparent: true, alphaTest: 0.3, roughness: 1, side: THREE.DoubleSide }), nP);
+  const rm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.07, 0), new THREE.MeshStandardMaterial({ color: th === 'gedung' ? 0x6a6e68 : 0x5a5248, roughness: 1, flatShading: true }), nR);
+  const d = new THREE.Object3D(), col = new THREE.Color();
+  const spot = () => { const [cx, cz] = fl[Math.floor(Math.random() * fl.length)]; return [cellX(cx), cellZ(cz)]; };
+  let cx0 = 0, cz0 = 0;
+  for (let i = 0; i < nP; i++) {
+    if (i % 5 === 0) [cx0, cz0] = spot();
+    d.position.set(cx0 + (Math.random() - 0.5) * 2.2, 0.012 + Math.random() * 0.02, cz0 + (Math.random() - 0.5) * 2.2);
+    d.rotation.set(-Math.PI / 2 + (Math.random() - 0.5) * 0.12, 0, Math.random() * 6.28); d.scale.setScalar(0.8 + Math.random() * 0.5); d.updateMatrix(); pm.setMatrixAt(i, d.matrix);
+    const v = 0.55 + Math.random() * 0.45; pm.setColorAt(i, col.setRGB(v, v * 0.97, v * 0.92));
+  }
+  for (let i = 0; i < nR; i++) {
+    if (i % 6 === 0) [cx0, cz0] = spot();
+    d.position.set(cx0 + (Math.random() - 0.5) * 1.8, 0.03, cz0 + (Math.random() - 0.5) * 1.8);
+    d.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); d.scale.set(0.5 + Math.random() * 1.3, 0.4 + Math.random() * 0.6, 0.5 + Math.random() * 1.3); d.updateMatrix(); rm.setMatrixAt(i, d.matrix);
+    const v = 0.6 + Math.random() * 0.5; rm.setColorAt(i, col.setRGB(v, v, v));
+  }
+  pm.receiveShadow = true; rm.receiveShadow = true; pm.frustumCulled = false; rm.frustumCulled = false; sc.add(pm); sc.add(rm);
 }
 
 // ---------- perabot, cahaya, benda ambil ----------
@@ -2308,7 +2415,7 @@ function placeDoll(bedG, turn, x, z, base) {
   bedG.add(dg);
   (L.dolls = L.dolls || []).push({ g: dg, open, out: 0, base });
 }
-const _dv = new THREE.Vector3(), _dw = new THREE.Vector3();
+const _dv = new THREE.Vector3(), _dw = new THREE.Vector3(), _bd = new THREE.Vector3();
 function updateDolls(dt) {
   if (!L.dolls) return;
   camera.getWorldDirection(_dv);
@@ -3489,6 +3596,16 @@ function updateVisuals(dt, t) {
     if (dp[j + 1] > L.def.wallH) dp[j + 1] = 0.1;
     if (dp[j] - cx > 9) dp[j] -= 18; else if (dp[j] - cx < -9) dp[j] += 18;
     if (dp[j + 2] - cz > 9) dp[j + 2] -= 18; else if (dp[j + 2] - cz < -9) dp[j + 2] += 18;
+  }
+  { // debu menyala saat masuk berkas senter
+    const ca = L.dust.geometry.attributes.color.array, lit = P.flashOn && P.battery > 0 && !P.hide, dir = camera.getWorldDirection(_bd);
+    for (let i = 0; i < L.dustN; i++) {
+      const j = i * 3, vx = dp[j] - cx, vy = dp[j + 1] - camera.position.y, vz = dp[j + 2] - cz, dist = Math.hypot(vx, vy, vz) || 1;
+      let k = 0.4;
+      if (lit && dist < 11) { const c = (vx * dir.x + vy * dir.y + vz * dir.z) / dist; if (c > 0.88) k += Math.min(1, (c - 0.88) / 0.08) * (1 - dist / 11) * 2.4; }
+      ca[j] += (k - ca[j]) * 0.25; ca[j + 1] = ca[j + 2] = ca[j];
+    }
+    L.dust.geometry.attributes.color.needsUpdate = true;
   }
   L.dust.geometry.attributes.position.needsUpdate = true;
   if (L.mistTex) { L.mistTex.offset.x = t * 0.004; L.mistTex.offset.y = t * 0.0025; }
