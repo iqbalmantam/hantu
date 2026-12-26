@@ -1461,6 +1461,7 @@ const RIG_CFG = {
   pocong: { up: 'y', side: 'x', fwd: 'z', sgn: -1, chain: [-0.95, -0.55, -0.15, 0.25, 0.6, 0.95] },
   warrior: { up: 'y', side: 'z', fwd: 'x', sgn: 1, hip: -0.02, skirt: 0.14, knee: -0.27, kneeF: 0.03, ankle: -0.46, floor: -0.5, toeF: 0.09, shoulderY: 0.22, shoulderS: 0.11, elbowY: 0.03, elbowS: 0.2, wristY: -0.1, wristS: 0.22, neckY: 0.27, headY: 0.33, headTop: 0.5, legS: 0.06, handLen: 0.1, bob: 0.025, sway: 0.01 },
   nurse: { up: 'y', side: 'x', fwd: 'z', sgn: -1, hip: 0.9, skirt: 0.22, knee: 0.42, ankle: 0.08, floor: 0, shoulderY: 1.4, shoulderS: 0.17, elbowY: 1.14, elbowS: 0.28, wristY: 0.86, wristS: 0.36, neckY: 1.52, headY: 1.6, headTop: 1.75, legS: 0.075, handLen: 0.1, bob: 0.03, sway: 0.012, stride: 0.5 },
+  kunti: { up: 'y', side: 'z', fwd: 'x', sgn: 1, hip: -0.02, skirt: 0.13, knee: -0.25, kneeF: 0.0, ankle: -0.46, floor: -0.5, toeF: 0.08, shoulderY: 0.3, shoulderS: 0.08, elbowY: 0.14, elbowS: 0.13, wristY: -0.01, wristS: 0.155, neckY: 0.34, headY: 0.4, headTop: 0.5, legS: 0.045, handLen: 0.07, bob: 0.01, sway: 0.008, stride: 0.2, armSwing: 0.22 },
   creature: { up: 'y', side: 'z', fwd: 'x', sgn: 1, hip: -0.03, skirt: 0.12, knee: -0.22, kneeF: 0.1, ankle: -0.42, floor: -0.5, toeF: 0.1, shoulderY: 0.3, shoulderS: 0.16, elbowY: 0.02, elbowS: 0.27, wristY: -0.12, wristS: 0.3, neckY: 0.34, headY: 0.4, headTop: 0.5, legS: 0.09, handLen: 0.12, bob: 0.025, sway: 0.012, stride: 0.42 }
 };
 
@@ -1470,12 +1471,12 @@ async function loadModels() {
   const get = u => ld.loadAsync(u).then(g => { g.scene.traverse(o => { if (o.isMesh && o.material) ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { if (o.material[k]) o.material[k].anisotropy = TEX_MAX_ANISO; }); }); return g.scene; }).catch(() => null);
   const [gh, bd, bx, wr, dl, ob, cb, kr, nu, cr, pc, sm, fl] = await Promise.race([Promise.all([get('ghost.glb'), get('hospbed.glb'), get('box.glb'), get('warrior.glb'), get('doll.glb'), get('oldbed.glb'), get('cupboard.glb'), get('keris.glb'), get('nurse.glb'), get('creature.glb'), get('pocong.glb'), ld.loadAsync('smily.glb').then(g => { g.scene.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; }); GLB.smilyAnim = g.animations[0] || null; return g.scene; }).catch(() => null), get('flashlight.glb')]), sleep(25000).then(() => [null, null, null, null, null, null, null, null, null, null, null, null, null])]);
   GLB.ghost = gh; GLB.bed = bd; GLB.box = bx; GLB.warrior = wr; GLB.doll = dl; GLB.oldbed = ob; GLB.cupboard = cb; GLB.keris = kr; GLB.nurse = nu; GLB.creature = cr; GLB.pocong = pc; GLB.smily = sm; GLB.flash = fl; upgradeFlashlight();
-  try { for (const [k, src] of [['warrior', GLB.warrior], ['nurse', GLB.nurse], ['creature', GLB.creature], ['pocong', GLB.pocong]]) if (src) GLB.rig[k] = rigBuild(src, RIG_CFG[k]); } catch (e) { console.warn('rig gagal', e); GLB.rig = {}; }
+  try { for (const [k, src] of [['warrior', GLB.warrior], ['nurse', GLB.nurse], ['creature', GLB.creature], ['pocong', GLB.pocong], ['kunti', GLB.ghost]]) if (src) GLB.rig[k] = rigBuild(src, RIG_CFG[k]); } catch (e) { console.warn('rig gagal', e); GLB.rig = {}; }
 }
 
 function buildKuntiGLB() {
   const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const SC = 1.95, mdl = GLB.ghost.clone(true), U = { uT: { value: 0 }, uA: { value: 0 } };
+  const RIGGED = !!GLB.rig.kunti, SC = 1.95, mdl = RIGGED ? rigClone(GLB.rig.kunti) : GLB.ghost.clone(true), U = { uT: { value: 0 }, uA: { value: 0 } };
   mdl.scale.setScalar(SC); mdl.position.y = 0.5 * SC; mdl.rotation.y = -Math.PI / 2; pivot.add(mdl);
   mdl.traverse(o => {
     if (!o.isMesh) return;
@@ -1509,6 +1510,7 @@ function buildKuntiGLB() {
     S.rx = damp(S.rx, trx, k, dt); S.rz = damp(S.rz, trz, k, dt); S.ry = damp(S.ry, try_, k, dt);
     S.py = damp(S.py, Math.sin(t * 1.3 + seed) * 0.03 + Math.sin(t * 2.6) * 0.008 * Vm + A * 0.04, 6, dt);
     pivot.rotation.set(S.rx, S.ry, S.rz); pivot.position.y = S.py;
+    if (RIGGED) rigPose(mdl, { G: obj.gait || 0, V: Vm * 0.6, A, t, fl: FL, cu: CU, seed, look: (obj.look || 0) * 1.7, tilt: obj.tilt || 0, bank });
     glow.material.opacity = (0.3 + A * 0.4) * (0.85 + 0.15 * Math.sin(t * 9));
   };
   mdl.traverse(o => { if (o.isMesh) addRim(o.material, 0xaac4ff, 0.22); });
