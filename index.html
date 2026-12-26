@@ -915,10 +915,24 @@ function genSurface(size, fn, rep = [1, 1]) {
     }
   }
   xc.putImageData(ic, 0, 0); xb.putImageData(ib, 0, 0); xr.putImageData(ir, 0, 0);
+  // peta relief (normal map) dari peta tinggi: selisih tetangga (Sobel ringan) dengan sambungan mulus di tepi
+  const cn = document.createElement('canvas'); cn.width = cn.height = size; const xn = cn.getContext('2d'), inn = xn.createImageData(size, size), hd = ib.data, STR = 8 / 255;
+  for (let y = 0; y < size; y++) {
+    const y0 = ((y + size - 1) % size) * size, y1 = y * size, y2 = ((y + 1) % size) * size;
+    for (let x = 0; x < size; x++) {
+      const xl = (x + size - 1) % size, xr2 = (x + 1) % size;
+      const gx = ((hd[(y0 + xr2) * 4] + 2 * hd[(y1 + xr2) * 4] + hd[(y2 + xr2) * 4]) - (hd[(y0 + xl) * 4] + 2 * hd[(y1 + xl) * 4] + hd[(y2 + xl) * 4])) * STR * 0.25;
+      const gy = ((hd[(y2 + xl) * 4] + 2 * hd[(y2 + x) * 4] + hd[(y2 + xr2) * 4]) - (hd[(y0 + xl) * 4] + 2 * hd[(y0 + x) * 4] + hd[(y0 + xr2) * 4])) * STR * 0.25;
+      const il = 1 / Math.hypot(gx, gy, 1), i = (y1 + x) * 4;
+      inn.data[i] = (-gx * il * 0.5 + 0.5) * 255; inn.data[i + 1] = (gy * il * 0.5 + 0.5) * 255; inn.data[i + 2] = (il * 0.5 + 0.5) * 255; inn.data[i + 3] = 255;
+    }
+  }
+  xn.putImageData(inn, 0, 0);
+  const normalMap = new THREE.CanvasTexture(cn);
   const map = new THREE.CanvasTexture(cc), bumpMap = new THREE.CanvasTexture(cb), roughnessMap = new THREE.CanvasTexture(cr);
   map.colorSpace = THREE.SRGBColorSpace;
-  [map, bumpMap, roughnessMap].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = TEX_MAX_ANISO; });
-  return { map, bumpMap, roughnessMap };
+  [map, bumpMap, roughnessMap, normalMap].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = TEX_MAX_ANISO; });
+  return { map, bumpMap, roughnessMap, normalMap };
 }
 
 const TEXFN = {
@@ -1916,7 +1930,7 @@ const GradeShader = {
 THREE.Texture.DEFAULT_ANISOTROPY = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const QUAL = { q: store.get('q3', 2), composer: null, grade: null, bloom: null, render: null, pr: 1 };
 function applyQuality(q, silent) {
-  QUAL.q = q; store.set('q3', q);
+  QUAL.q = q; store.set('q3', q); try { applyRelief(); } catch (e) { }
   QUAL.pr = q === 2 ? Math.min(devicePixelRatio, IS_TOUCH ? 1.75 : 2) : q === 1 ? 1 : 0.75;
   renderer.setPixelRatio(QUAL.pr);
   renderer.setSize(innerWidth, innerHeight);
@@ -2054,6 +2068,9 @@ function upgradeFlashlight() {
 // =====================================================================
 let L = null;                 // data runtime level aktif
 const texCache = {};
+const RELIEF = []; // bahan dinding/lantai: kualitas Tinggi memakai peta relief, lainnya peta tonjolan yang lebih ringan
+function relief1(r) { const n = QUAL.q === 2; r.m.normalMap = n ? r.s.normalMap : null; r.m.bumpMap = n ? null : r.s.bumpMap; r.m.needsUpdate = true; }
+function applyRelief() { RELIEF.forEach(relief1); }
 const glowMap = glowTex();
 
 function getSurfaces(theme) {
@@ -2068,7 +2085,10 @@ function getSurfaces(theme) {
     out.floor = genSurface(S, TEXFN.tanahMakam); out.wall = genSurface(S, TEXFN.dindingMakam); out.ceil = null;
   }
   out.door = genSurface(256, TEXFN.pintu);
-  const pbr = (s, bump, rough = 1) => new THREE.MeshStandardMaterial({ map: s.map, bumpMap: s.bumpMap, bumpScale: bump, roughnessMap: s.roughnessMap, roughness: rough, metalness: theme === 'gedung' ? 0.06 : 0.02 });
+  const pbr = (s, bump, rough = 1) => {
+    const m = new THREE.MeshStandardMaterial({ map: s.map, bumpMap: s.bumpMap, bumpScale: bump, roughnessMap: s.roughnessMap, roughness: rough, metalness: theme === 'gedung' ? 0.06 : 0.02 });
+    m.normalScale = new THREE.Vector2(bump * 0.8, bump * 0.8); RELIEF.push({ m, s }); relief1(RELIEF[RELIEF.length - 1]); return m;
+  };
   out.floorMat = pbr(out.floor, 1.4);
   out.wallMat = pbr(out.wall, 2.2);
   out.ceilMat = out.ceil ? pbr(out.ceil, 1.2) : null;
